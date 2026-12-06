@@ -24,3 +24,7 @@ Outil de tenue simplifiée, non certifié. Il ne gère pas les exercices décal�
 ## Mise en ligne
 
 Settings → Pages → Source : « Deploy from a branch », branche `main`, dossier `/ (root)`.
+
+## Autre projet : LAVRAISAP
+
+Le dossier [`lavraisap/`](lavraisap/) contient le prototype de la plateforme LAVRAISAP (vente et échange de vêtements africains et de tenues de soirée de seconde main). Voir [`lavraisap/README.md`](lavraisap/README.md).
