@@ -934,12 +934,14 @@ function invDraft(k){
   const okD=f.date&&f.date>S.lock&&fyOf(f.date);k.acc=acc;k.src=src;k.dateOut=f.date&&!okD;
   return {date:okD?f.date:blank().date,pd:f.date||'',j:m&&m.j&&S.journals[m.j]?m.j:(achat?'AC':'VT'),ref:f.num||'',lib:((f.name||(achat?'Fournisseur':'Client'))+(f.num?' - Facture '+f.num:'')).slice(0,80),lines:L,pj:[k.meta]};
 }
-/* Déjà saisie ? même numéro de facture, même montant TTC */
+/* Déjà saisie ? même numéro de facture, même montant TTC, dans les écritures ou plus haut dans la liste */
+const invSame=(k,x)=>x.f&&x.f.num&&FX.norm(x.f.num)===FX.norm(k.f.num)&&x.f.ttc===k.f.ttc;
+const invDupQ=k=>{const Q=invQ(),i=Q.indexOf(k);return !!(k.f&&k.f.num&&Q.slice(0,i<0?0:i).some(x=>invSame(k,x)))};
 const invDup=k=>!!(k.f&&k.f.num&&S.entries.some(e=>e.ref&&FX.norm(e.ref)===FX.norm(k.f.num)&&(k.f.ttc==null||e.lines.some(l=>l[1]===k.f.ttc||l[2]===k.f.ttc))));
 /* Ce qui manque pour enregistrer sans ouvrir la facture */
 function invMiss(k){if(k.st!=='prête')return ['lecture en cours'];const f=k.f,o=[];invDraft(k);
   if(f.ttc==null)o.push('montant');else if(f.ht==null||f.tva==null||f.ht+f.tva!==f.ttc)o.push('HT ou TVA');if(f.rate==='mixte')o.push('plusieurs taux de TVA');
-  if(!f.date)o.push('date');else if(k.dateOut)o.push('date hors exercice ouvert');if(!k.acc)o.push('compte');if(invDup(k))o.push('déjà saisie ?');return o}
+  if(!f.date)o.push('date');else if(k.dateOut)o.push('date hors exercice ouvert');if(!k.acc)o.push('compte');if(invDup(k))o.push('déjà saisie ?');else if(invDupQ(k))o.push('en double dans la liste');return o}
 function invApply(){ui.draft=invDraft(ui.inv);ui.edit=null}
 /* Enregistre en une fois les factures complètes de la file */
 function invSaveAll(){

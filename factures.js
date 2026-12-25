@@ -16,7 +16,9 @@ const put=rec=>tx('readwrite',s=>s.put(rec)),get=id=>tx('readonly',s=>s.get(id))
 async function shrink(file){
   if(!/^image\//.test(file.type)||file.type==='image/gif')return {buf:await file.arrayBuffer(),type:file.type||'application/octet-stream',name:file.name};
   try{const url=URL.createObjectURL(file),img=new Image();await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url});URL.revokeObjectURL(url);
-    const k=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    const k=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight));
+    if(k===1&&file.type==='image/jpeg')return {buf:await file.arrayBuffer(),type:file.type,name:file.name};
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
     const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));if(b&&b.size<file.size*1.1)return {buf:await b.arrayBuffer(),type:'image/jpeg',name:file.name.replace(/\.(heic|heif|png|webp|jpe?g)$/i,'')+'.jpg'}}catch(e){}
   return {buf:await file.arrayBuffer(),type:file.type,name:file.name};
@@ -39,7 +41,16 @@ async function ocrWorker(onp){
     logger:m=>{if(onp&&m.status==='recognizing text')onp('Reconnaissance du texte : '+Math.round(m.progress*100)+' %');else if(onp&&/load/.test(m.status))onp('Préparation de la reconnaissance de texte…')}});
   return tw;
 }
-async function ocr(src,onp){const w=await ocrWorker(onp);const r=await w.recognize(src);return r.data.text.split('\n').map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim())}
+/* Prépare l'image pour la reconnaissance : agrandie vers 2000 px de large, en niveaux de gris */
+async function prep(src){
+  let bmp=src;if(!(src instanceof HTMLCanvasElement)){const u=URL.createObjectURL(src),i=new Image();await new Promise((ok,ko)=>{i.onload=ok;i.onerror=ko;i.src=u});URL.revokeObjectURL(u);bmp=i}
+  const w=bmp.naturalWidth||bmp.width,h=bmp.naturalHeight||bmp.height,k=Math.max(1,Math.min(3,2000/w)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){const v=(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0;a[i]=a[i+1]=a[i+2]=v}
+  g.putImageData(d,0,0);return c;
+}
+async function ocr(src,onp){src=await prep(src).catch(()=>src);const w=await ocrWorker(onp);const r=await w.recognize(src);return r.data.text.split('\n').map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim())}
 async function renderPage(page,scale){const v=page.getViewport({scale}),c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await page.render({canvasContext:g,viewport:v}).promise;return c}
 /* Texte d'un justificatif : texte du PDF, sinon reconnaissance de texte (scan, photo) */
 async function readText(rec,onp){
@@ -47,7 +58,7 @@ async function readText(rec,onp){
     onp&&onp('Lecture du PDF…');const pdf=await pdfDoc(rec.buf),n=Math.min(pdf.numPages,4);let lines=[];
     for(let p=1;p<=n;p++)lines=lines.concat(await pageLines(await pdf.getPage(p)));
     if(lines.join('').replace(/\s/g,'').length>=40)return {lines,how:'pdf',pages:pdf.numPages};
-    lines=[];for(let p=1;p<=Math.min(pdf.numPages,2);p++){onp&&onp('PDF scanné : reconnaissance du texte, page '+p+'…');lines=lines.concat(await ocr(await renderPage(await pdf.getPage(p),2.4),onp))}
+    lines=[];for(let p=1;p<=Math.min(pdf.numPages,2);p++){onp&&onp('PDF scanné : reconnaissance du texte, page '+p+'…');lines=lines.concat(await ocr(await (async()=>{const pg=await pdf.getPage(p);return renderPage(pg,Math.min(4,2000/pg.getViewport({scale:1}).width))})(),onp))}
     return {lines,how:'ocr',pages:pdf.numPages};
   }
   if(/^image\//.test(rec.type)){const b=new Blob([rec.buf],{type:rec.type});return {lines:await ocr(b,onp),how:'ocr',pages:1}}
@@ -120,23 +131,25 @@ function parse(lines,ctx){
   /* Nom du tiers */
   if(out.match)out.name=out.match.n;
   else if(out.type==='vente'){for(let i=0;i<L.length;i++){const m=/^(?:client|facture a|facturee? a|destinataire|adresse de facturation)\s*:?\s*(.*)$/.exec(N[i].trim());if(m){const v=m[1]?L[i].trim().slice(L[i].trim().length-m[1].length):(L[i+1]||'');if(v.trim()){out.name=v.trim().replace(/\s{2,}.*/,'');break}}}}
-  else{const bad=/facture|invoice|avoir|devis|date|page|n°|tel|t[eé]l|fax|@|www\.|http|siret|siren|rcs|tva|capital|adresse|client|^\d|total|montant|bon de|commande|^[^a-z]*$/;
+  else{const bad=/facture|invoice|avoir|devis|date|page|n°|\btel\b|\bfax\b|@|www\.|http|siret|siren|rcs|tva|capital|adresse|client|^\d|total|montant|bon de|commande|^[^a-z]*$/;
     const ownN=norm(ctx.company||'');
     const kw=/^(facture|invoice|avoir|devis|note d'honoraires|recu|ticket)\b\s*|\s*\b(facture|invoice|avoir|devis)$/i;
-    seek:for(let i=0;i<Math.min(L.length,10);i++)for(const seg of L[i].trim().split(/\s{3,}/)){const raw=seg.replace(kw,'').replace(kw,'').trim(),n=norm(raw);
-      if(n.length<3||n.length>48||bad.test(n)||/echeance|\d+[.,]\d{2}\b/.test(n)||(ownN&&n.includes(ownN))||!/[a-z]{3}/.test(n))continue;out.name=raw;break seek}}
+    const C=[];for(let i=0;i<Math.min(L.length,10);i++)for(const seg of L[i].trim().split(/\s{3,}/)){const raw=seg.replace(kw,'').replace(kw,'').trim().replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9).]+$/g,''),n=norm(raw);
+      if(n.length<3||n.length>48||bad.test(n)||/echeance|\d+[.,]\d{2}\b/.test(n)||(ownN&&n.includes(ownN))||!/[a-z]{3}/.test(n))continue;C.push(raw)}
+    const FORM=/\b(sas|sasu|sarl|eurl|sa|sci|snc|scp|selarl|scop|ei|entreprise individuelle|cabinet|societe|mutuelle|groupe|ets|etablissements)\b/i;
+    out.name=C.find(c=>FORM.test(norm(c)))||C.find(c=>/\S+\s+\S+/.test(c))||C[0]}
   if(!out.date)out.notes.push('Date non trouvée');
   if(!out.num)out.notes.push('Numéro de facture non trouvé');
   return out;
 }
 
 /* Compte de charge suggéré d'après le contenu (comptes du plan comptable général) */
-const GUESS=[[/electricite|edf\b|engie|gaz naturel|total ?energies|eau potable|veolia|suez/,'6061'],[/carburant|gazole|sans plomb|station[- ]service/,'6061'],[/fournitures? de bureau|papeterie|cartouche|toner/,'6064'],[/petit equipement|outillage/,'6063'],
+const GUESS=[[/electricite|edf\b|engie|gaz naturel|total ?energies|eau potable|veolia|suez/,'6061'],[/marchandises?|bon de livraison|grossiste/,'607'],[/carburant|gazole|sans plomb|station[- ]service/,'6061'],[/fournitures? de bureau|fournitures administratives|papeterie|ramettes?|cartouche|toner/,'6064'],[/petit equipement|outillage/,'6063'],
   [/loyer|bail commercial/,'6132'],[/location de (vehicule|materiel)|leasing|credit[- ]bail/,'6135'],[/maintenance|entretien|reparation/,'615'],[/assurance|axa|allianz|maif|macif|generali|mma\b/,'616'],
-  [/expert[- ]comptable|honoraires|avocat|notaire|commissaire aux comptes/,'6226'],[/publicite|annonce|google ads|facebook|meta platforms|impression de flyers/,'6231'],[/transport|livraison|colissimo|chronopost|dhl|ups\b|fedex/,'6241'],
-  [/sncf|billet de train|air france|easyjet|taxi|uber|vtc|deplacement|peage|parking/,'6251'],[/restaurant|repas|hotel|hebergement|booking/,'6256'],[/la poste|affranchissement|timbres/,'6261'],
+  [/expert[- ]comptable|honoraires|avocat|notaire|commissaire aux comptes/,'6226'],[/publicite|annonce|google ads|facebook|meta platforms|impression de flyers/,'6231'],[/transport sur achats|transporteur|colissimo|chronopost|dhl|ups\b|fedex/,'6241'],
+  [/sncf|billet de train|air france|easyjet|taxi|uber|vtc|deplacement|peage|parking/,'6251'],[/restaurant|brasserie|bistrot|plat du jour|couverts|repas|hotel|hebergement|booking/,'6256'],[/la poste|affranchissement|timbres/,'6261'],
   [/orange|sfr\b|bouygues telecom|free (mobile|pro)|telephone|internet|forfait mobile|box/,'6262'],[/frais bancaires|commission bancaire|tenue de compte|cotisation carte/,'627'],
-  [/logiciel|abonnement|licence|saas|microsoft|adobe|google workspace|ovh|hebergement web|nom de domaine/,'6156'],[/cotisation|adhesion|syndicat/,'6281'],[/formation/,'6333'],[/marchandises?/,'607'],[/sous-traitance/,'604']];
+  [/logiciel|abonnement|licence|saas|microsoft|adobe|google workspace|ovh|hebergement web|nom de domaine/,'6156'],[/cotisation|adhesion|syndicat/,'6281'],[/formation/,'6333'],[/sous-traitance/,'604']];
 function guess(lines){const t=norm(lines.join(' '));const g=GUESS.find(([r])=>r.test(t));return g?g[1]:''}
 
 /* ---------- Aperçu ---------- */
