@@ -18,6 +18,8 @@ Logiciel de comptabilité en partie double, en une seule page web (HTML, CSS et 
 
 ## Données
 
+Par défaut, les données restent dans le navigateur. Pour les retrouver sur plusieurs appareils, activez la **synchronisation** dans Paramètres : elles sont alors enregistrées dans un fichier `donnees-compta.json` d'un dépôt GitHub **privé** de votre compte, à chaque modification (un jeton d'accès précis, limité à ce dépôt avec la permission Contents en lecture et écriture, est demandé une fois par appareil). L'historique du dépôt conserve chaque version. Si deux appareils modifient les données en même temps, le logiciel demande quelle version garder.
+
 Les données sont enregistrées dans le navigateur de chaque utilisateur (localStorage). Chacun a sa propre comptabilité, et rien n'est envoyé à un serveur. Pensez à exporter régulièrement une sauvegarde.
 
 ## Limites

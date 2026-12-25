@@ -441,7 +441,7 @@ function render(){
   AM=new Map(S.accounts);
   root.innerHTML=`<header class="top band"><div><h1>${esc(S.company)}</h1><p>Comptabilité en partie double · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
 <nav class="tabs band" aria-label="Sections">${TABS.map(([h,l])=>`<a href="#${h}"${h===tab?' aria-current="page"':''}>${l}</a>`).join('')}</nav>
-<main class="band">${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}</main>
+<main class="band">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}</main>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
   status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();if(tab==='comptes')CA?.mount();
@@ -651,12 +651,82 @@ V.plan=()=>{
 <div class="stack3"><form class="panel" id="cf"><h3>Société</h3><div class="grid one"><div><label for="co">Raison sociale</label><input id="co" value="${esc(S.company)}" required></div><div><label for="si">SIREN (9 chiffres, pour le nom du FEC)</label><input id="si" inputmode="numeric" value="${esc(S.siren)}" placeholder="123456789"></div><button type="submit">Enregistrer</button><p class="err" id="cferr" role="alert" style="margin:0"></p></div></form>
 <form class="panel" id="af"><h3>Ajouter un compte</h3><div class="grid one"><div><label for="acn">Numéro</label><input id="acn" inputmode="numeric" placeholder="6251"></div><div><label for="acl">Intitulé</label><input id="acl" placeholder="Voyages et déplacements"></div><button class="pri" type="submit">Ajouter</button><p class="err" id="aferr" role="alert" style="margin:0"></p></div></form>
 <form class="panel" id="jf"><h3>Journaux</h3><table><tbody>${Object.entries(S.journals).map(([k,v])=>`<tr><td class="acc">${esc(k)}</td><td>${esc(v)}</td><td>${ju.has(k)||JDEF[k]?'':`<button type="button" class="sm" data-act="delJ" data-k="${esc(k)}">Supprimer</button>`}</td></tr>`).join('')}</tbody></table><div class="grid" style="margin-top:12px"><div><label for="jc">Code</label><input id="jc" maxlength="6" placeholder="CA"></div><div><label for="jl">Libellé</label><input id="jl" placeholder="Caisse"></div></div><button type="submit" style="margin-top:12px">Ajouter le journal</button><p class="err" id="jferr" role="alert" style="margin:6px 0 0"></p></form>
+<form class="panel" id="syf"><h3>Synchronisation entre appareils</h3>${SY?`<p class="note" style="margin-top:0">Activée avec le dépôt privé <b>${esc(SY.repo)}</b>. ${SY.dirty?'Des modifications attendent d’être envoyées.':SY.at?'Dernière synchronisation le '+hm(SY.at)+'.':''}</p>${sy.err?`<p class="err" style="margin:0 0 8px">${esc(sy.err)}</p>`:''}<div class="acts"><button type="button" data-act="syNow">Synchroniser maintenant</button><button type="button" class="dg" data-act="syOff">Déconnecter cet appareil</button></div><p class="note">Déconnecter retire le jeton de ce navigateur ; les données restent ici et en ligne.</p>`:`<p class="note" style="margin-top:0">Retrouvez les mêmes données sur tous vos appareils. Elles sont enregistrées dans un dépôt GitHub <b>privé</b> de votre compte, à chaque modification.</p>
+<ol class="note" style="padding-left:18px;margin:0 0 12px"><li>Créez un dépôt privé, par exemple <i>compta-donnees</i> : <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>.</li><li>Créez un jeton à accès précis : <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">nouveau jeton</a>. Accès : uniquement ce dépôt ; permission <i>Contents</i> : <i>Read and write</i>.</li><li>Collez le dépôt et le jeton ci-dessous, sur chaque appareil.</li></ol>
+<div class="grid one"><div><label for="sy-r">Dépôt privé (compte/nom)</label><input id="sy-r" placeholder="votre-compte/compta-donnees" autocomplete="off" spellcheck="false"></div><div><label for="sy-t">Jeton d’accès</label><input id="sy-t" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div><button class="pri" type="submit">Activer la synchronisation</button><p class="err" id="syerr" role="alert" style="margin:0"></p><p class="note" style="margin:0">Le jeton reste dans ce navigateur. Sur un ordinateur partagé, déconnectez l’appareil après usage.</p></div>`}</form>
 <div class="panel"><h3>Données</h3><p class="note" style="margin-top:0">${S.sample?'Le logiciel contient des données d’exemple.':`${S.entries.length} écritures et ${S.assets.length} immobilisations.`}</p>${ui.clr?`<p>Effacer définitivement toutes les écritures et immobilisations de ce navigateur ?</p><div class="acts"><button class="dg" data-act="clearOk">Oui, tout effacer</button><button data-act="clearNo">Annuler</button></div>`:`<button class="dg" data-act="clear">${S.sample?'Effacer les données d’exemple':'Tout effacer'}</button>`}</div></div></div>`;
 };
 
 let stT='',pub=0;
-function status(t){if(t)stT=t;const s=$('#st');if(s){s.textContent=stT;s.className='st'+(stT.startsWith('Données enregistrées')?' ok':'')}}
-function save(){clearTimeout(pub);pub=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));status('Données enregistrées dans ce navigateur')}catch(e){status('Échec de l’enregistrement : stockage du navigateur indisponible')}},250)}
+function status(t){if(t)stT=t;const s=$('#st');if(s){s.textContent=stT;s.className='st'+(/^(Données enregistrées|Synchronisé)/.test(stT)?' ok':'')}}
+function save(){clearTimeout(pub);pub=setTimeout(()=>{try{S.upd=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(SY)pushSoon();else status('Données enregistrées dans ce navigateur')}catch(e){status('Échec de l’enregistrement : stockage du navigateur indisponible')}},250)}
+
+/* Synchronisation entre appareils : les données sont un fichier JSON d'un dépôt GitHub privé (API Contents) */
+const SK='compta-sync',GHA='https://api.github.com';
+let SY=null;try{SY=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
+const sy={busy:false,timer:0,retry:0,conflict:null,first:null,lastPull:0,err:''};
+const syKeep=()=>{if(SY)localStorage.setItem(SK,JSON.stringify(SY))};
+const hm=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR')+' à '+x.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+function gh(method,path,body,cfg){const c=cfg||SY;return fetch(GHA+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})}
+const b64e=str=>{const b=new TextEncoder().encode(str);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const ghErr=r=>r.status===401?'Jeton refusé ou expiré : créez-en un nouveau.':r.status===403?'Accès refusé : le jeton doit avoir la permission Contents en lecture et écriture sur ce dépôt.':r.status===404?'Dépôt introuvable, ou jeton sans accès à ce dépôt.':'GitHub a répondu '+r.status+'.';
+async function rGet(cfg){
+  const c=cfg||SY,r=await gh('GET','/repos/'+c.repo+'/contents/'+encodeURIComponent(c.path)+'?t='+Date.now(),null,c);
+  if(r.status===404)return {missing:true};if(!r.ok)throw ghErr(r);
+  const j=await r.json();let txt=j.content?b64d(j.content):'';
+  if(!txt){const b=await gh('GET','/repos/'+c.repo+'/git/blobs/'+j.sha,null,c);if(!b.ok)throw ghErr(b);txt=b64d((await b.json()).content)}
+  const data=JSON.parse(txt);if(!data||!Array.isArray(data.entries))throw 'Le fichier en ligne n’est pas une sauvegarde du logiciel.';
+  return {sha:j.sha,data};
+}
+async function rPut(sha,cfg){
+  const c=cfg||SY,r=await gh('PUT','/repos/'+c.repo+'/contents/'+encodeURIComponent(c.path),{message:'Mise à jour du '+hm(new Date()),content:b64e(JSON.stringify(S)),...(sha?{sha}:{})},c);
+  if(r.status===409||r.status===422)return {stale:true};if(!r.ok)throw ghErr(r);
+  return {sha:(await r.json()).content.sha};
+}
+function syState(t,err){sy.err=err?t:'';status(t)}
+function adopt(rem){S=migrate(rem.data);localStorage.setItem(KEY,JSON.stringify(S));SY.sha=rem.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();ui.draft=null;ui.edit=null;ui.fec=null;ui.bank=null;ui.bal=null;render();syState('Synchronisé le '+hm(SY.at))}
+function pushSoon(){if(!SY)return;SY.dirty=true;syKeep();status('Modifications à synchroniser…');clearTimeout(sy.timer);sy.timer=setTimeout(push,2500)}
+async function push(){
+  if(!SY||sy.conflict)return;if(sy.busy){clearTimeout(sy.timer);sy.timer=setTimeout(push,1500);return}
+  sy.busy=true;status('Synchronisation…');
+  try{const r=await rPut(SY.sha);
+    if(r.stale){const rem=await rGet();if(rem.missing||rem.sha===SY.sha){SY.sha=rem.missing?null:rem.sha;sy.busy=false;return push()}sy.conflict=rem;render();syState('Conflit : les données ont changé sur un autre appareil',1)}
+    else{SY.sha=r.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();sy.retry=0;syState('Synchronisé le '+hm(SY.at))}}
+  catch(e){const off=e instanceof TypeError;syState(off?'Hors ligne : modifications gardées sur cet appareil, nouvel essai dans 30 s':'Synchronisation impossible : '+e,1);clearTimeout(sy.timer);sy.timer=setTimeout(push,30000)}
+  finally{sy.busy=false}
+}
+async function pull(force){
+  if(!SY||sy.busy||sy.conflict)return;if(SY.dirty)return push();
+  if(!force&&Date.now()-sy.lastPull<10000)return;sy.lastPull=Date.now();sy.busy=true;
+  try{const rem=await rGet();
+    if(rem.missing){SY.sha=null;sy.busy=false;SY.dirty=true;return push()}
+    if(!SY.sha&&S.entries.length&&!S.sample&&!sy.first){sy.first=rem;render();syState('Choisissez la version à garder',1);return}
+    if(rem.sha!==SY.sha)adopt(rem);else syState('Synchronisé le '+hm(SY.at||new Date()))}
+  catch(e){syState(e instanceof TypeError?'Hors ligne : données de cet appareil affichées':'Synchronisation impossible : '+e,1)}
+  finally{sy.busy=false}
+}
+async function syConnect(repo,token){
+  const cfg={repo,path:'donnees-compta.json',token,sha:null,dirty:false};
+  let r;try{r=await gh('GET','/repos/'+repo,null,cfg)}catch(e){throw 'GitHub injoignable : vérifiez la connexion.'}
+  if(!r.ok)throw ghErr(r);const j=await r.json();
+  if(!j.private)throw 'Ce dépôt est public : vos données comptables seraient visibles de tous. Utilisez un dépôt privé.';
+  if(j.permissions&&!j.permissions.push)throw 'Le jeton n’a pas le droit d’écrire dans ce dépôt (permission Contents : Read and write).';
+  const rem=await rGet(cfg);SY=cfg;
+  if(rem.missing){syKeep();SY.dirty=true;await push();return 'Synchronisation activée : les données de cet appareil sont enregistrées dans '+repo+'.'}
+  syKeep();if(S.sample||!S.entries.length){adopt(rem);return 'Synchronisation activée : les données en ligne ont été chargées sur cet appareil.'}
+  sy.first=rem;return '';
+}
+function syBanner(){
+  const c=sy.conflict||sy.first;if(!c)return '';const d=c.data,n=d.entries.length,mine=S.entries.length;
+  return `<div class="flash" style="display:block;border-color:var(--yl)" role="alert"><b>${sy.conflict?'Les données ont été modifiées sur un autre appareil pendant que vous travailliez sur celui-ci.':'Des données existent déjà en ligne.'}</b> Choisissez la version à garder : l’autre sera remplacée.
+<div class="acts" style="margin-top:10px"><button class="pri" data-act="syRemote">Garder la version en ligne (${n} écritures${d.upd?', modifiée le '+hm(d.upd):''})</button><button data-act="syLocal">Garder la version de cet appareil (${mine} écritures${S.upd?', modifiée le '+hm(S.upd):''})</button></div></div>`;
+}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+addEventListener('focus',()=>pull());
+addEventListener('online',()=>{if(SY)SY.dirty?push():pull(true)});
+setInterval(()=>{const a=document.activeElement;if(SY&&document.visibilityState==='visible'&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))pull()},60000);
+
 function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function commit(msg){ui.flash=msg||'';sortE();render();save()}
 const go=h=>{if(location.hash==='#'+h)render();else location.hash=h};
@@ -706,6 +776,10 @@ const ACT={
   fyDel(b){const f=S.fy.find(x=>x.e===b.dataset.e);if(!f)return;const er=delFY(f);if(er){ui.flash=er;render()}else commit('Exercice supprimé.')},
   balNo(){ui.bal=null;render()},
   balImp(){const r=balImport();if(ui.bal){ui.flash=r;render()}else commit(r)},
+  syNow(){pull(true)},
+  syOff(){localStorage.removeItem(SK);SY=null;sy.conflict=sy.first=null;clearTimeout(sy.timer);commit('Synchronisation désactivée sur cet appareil. Les données restent dans ce navigateur.')},
+  syRemote(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;adopt(c);ui.flash='Version en ligne chargée.';render()},
+  syLocal(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;SY.sha=c.sha;SY.dirty=true;syKeep();push();ui.flash='Version de cet appareil envoyée en ligne.';render()},
   clear(){ui.clr=true;render()},clearNo(){ui.clr=false;render()},
   clearOk(){S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
 };
@@ -772,6 +846,9 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='imp'&&t.files[0]){try{const o=JSON.parse(await readText(t.files[0]));if(!o||!Array.isArray(o.entries)||!Array.isArray(o.accounts))throw 0;S=migrate(o);commit('Sauvegarde importée : '+S.entries.length+' écritures, '+S.assets.length+' immobilisations.')}catch(x){$('#imperr').textContent='Fichier de sauvegarde invalide.'}}});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='ef')submitEntry();
+  else if(f.id==='syf'){const repo=$('#sy-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),tok=$('#sy-t').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('#syerr').textContent='Indiquez le dépôt sous la forme compte/nom.';return}if(!tok){$('#syerr').textContent='Collez le jeton d’accès.';return}
+    $('#syerr').textContent='Connexion…';syConnect(repo,tok).then(m=>{ui.flash=m;render()}).catch(e=>{SY=null;const el=$('#syerr');if(el)el.textContent=String(e)})}
   else if(f.id==='asf')submitAsset();
   else if(f.id==='fyf'){const o=S.fy.find(x=>x.e===f.dataset.e),er=o?setFY(o,$('#fy-s').value,$('#fy-e').value):'';if(er){$('#fyerr').textContent=er;return}ui.fyEdit=null;commit('Dates de l’exercice enregistrées.')}
   else if(f.id==='fyn'){const L=S.fy[S.fy.length-1],s0=addD(L.e,1),e0=$('#fyn-e').value,F=[...S.fy,{s:s0,e:e0}],er=fyCheck(F);if(er){$('#fynerr').textContent=er;return}const n=addFY(s0,e0);commit('Exercice '+fyLab(n)+' créé, du '+fd(s0)+' au '+fd(e0)+' ('+fyMonths(n)+' mois).')}
@@ -784,5 +861,6 @@ root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
 addEventListener('hashchange',()=>{ui.del=null;ui.clr=false;ui.val=null;ui.flash='';render();scrollTo(0,0)});
 
 render();status(localStorage.getItem(KEY)?'Données enregistrées dans ce navigateur':'Données d’exemple : vos saisies seront enregistrées dans ce navigateur');
+if(SY)pull(true);
 }
 </script></body></html>
