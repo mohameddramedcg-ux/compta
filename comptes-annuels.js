@@ -284,7 +284,8 @@ function year(f){
 /* ---------- Mise en forme ---------- */
 const nf=v=>{v=Math.round(v||0);return v?(v<0?'-':'')+Math.abs(v).toLocaleString('fr-FR'):''};
 const pc=(v,base)=>base&&v?(v/base*100).toFixed(2).replace('.',','):'';
-const vp=(n,p)=>p&&(n||p)?((n-p)/Math.abs(p)*100).toFixed(2).replace('.',','):'';
+/* Variation en % : « NS » (non significatif) si la base N-1 est négative, si le signe s'inverse ou au-delà de 999 % */
+const vp=(n,p)=>{if(!p||!(n||p))return '';if(p<0||n<0)return 'NS';const v=(n-p)/p*100;return Math.abs(v)>=1000?'NS':v.toFixed(2).replace('.',',')};
 const eurc=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((c||0)/100+0);
 const UP=a=>esc(a)+' - '+esc((api.lab(a)||'').toLocaleUpperCase('fr-FR'));
 const fdt=d=>d?d.split('-').reverse().join('/'):'';
@@ -412,11 +413,14 @@ function annexTables(N,T,H,foot,cm,Y){
     T(cols,[['',['Titres en début d’exercice',esc(p),esc(v)]],['',['Titres émis','','']],['',['Titres remboursés ou annulés','','']],['',['Titres en fin d’exercice',esc(p),esc(v)]]])}
   K='cpro';H('Variation des capitaux propres',3);
   {const rowsC=[['Capital (dont versé...)',a=>/^10[18]/.test(a)||a==='10','cap'],['Primes liées au capital social',a=>a.startsWith('104'),'o'],['Écarts de réévaluation',a=>a.startsWith('105'),'o'],['Réserve légale',a=>a.startsWith('1061'),'a'],['Autres réserves',a=>a.startsWith('106')||a.startsWith('107'),'a'],['Capital souscrit non versé',a=>a.startsWith('109'),'cap'],['Report à nouveau créditeur',a=>a.startsWith('11')&&!a.startsWith('119'),'a'],['Report à nouveau débiteur',a=>a.startsWith('119'),'a'],['Résultat de l’exercice',a=>a.startsWith('12'),'a'],['Subventions d’investissement',a=>a.startsWith('13'),'o'],['Provisions réglementées',a=>a.startsWith('14'),'o']];
-    const used=new Set(),R1=[],R2=[],t1=[0,0,0,0,0],t2=[0,0,0];
+    const used=new Set(),R1=[],R2=[],t1=[0,0,0,0,0],t2=[0,0,0],X=[],div=r(acc(mv,a=>a.startsWith('457')).c);
     for(const [l,f,ty] of rowsC){const g=a=>!used.has(a)&&a[0]==='1'&&f(a),A0=acc(an,g),M=acc(mv,g);for(const a of new Set([...an.keys(),...mv.keys()]))if(g(a))used.add(a);
-      const A=r(A0.c-A0.d),m=r(M.c-M.d),res=l==='Résultat de l’exercice'?N.c.V.R:0,aff=ty==='a'?m:0,aug=ty==='cap'&&m>0?m:0,red=ty==='cap'&&m<0?m:0,oth=ty==='o'?m:0,cl=A+m+res;
-      t1[0]+=A;t1[1]+=aff;t1[3]+=aug;t1[4]+=red;t2[0]+=res;t2[1]+=oth;t2[2]+=cl;
-      R1.push(['',[l,nf(A),nf(aff),'',nf(aug),nf(red)]]);R2.push(['',[l,nf(res),nf(oth),nf(cl)]])}
+      const A=r(A0.c-A0.d),m=r(M.c-M.d),isR=l==='Résultat de l’exercice',res=isR?N.c.V.R:0;
+      X.push({l,isR,A,m,res,aff:ty==='a'?m+(isR?div:0):0,div:isR?-div:0,aug:ty==='cap'&&m>0?m:0,red:ty==='cap'&&m<0?m:0,oth:ty==='o'?m:0,cl:A+m+res})}
+    /* Résultat antérieur non encore affecté (solde des comptes 12) : présenté en report à nouveau, comme au bilan */
+    {const xr=X.find(x=>x.isR),rem=xr.A+xr.m;if(rem){const xn=X.find(x=>x.l===(rem>0?'Report à nouveau créditeur':'Report à nouveau débiteur'));xr.oth-=rem;xr.cl-=rem;xn.oth+=rem;xn.cl+=rem}}
+    for(const x of X){t1[0]+=x.A;t1[1]+=x.aff;t1[2]+=x.div;t1[3]+=x.aug;t1[4]+=x.red;t2[0]+=x.res;t2[1]+=x.oth;t2[2]+=x.cl;
+      R1.push(['',[x.l,nf(x.A),nf(x.aff),nf(x.div),nf(x.aug),nf(x.red)]]);R2.push(['',[x.l,nf(x.res),nf(x.oth),nf(x.cl)]])}
     R1.push(['g',['TOTAL',...t1.map(nf)]]);R2.push(['g',['TOTAL',...t2.map(nf)]]);
     T([{l:'Rubriques'},{l:'Montant à l’ouverture de l’exercice',w:'21mm',n:1},{l:'Affectation du résultat',w:'21mm',n:1},{l:'Distribution de dividendes',w:'21mm',n:1},{l:'Augmentation de capital',w:'21mm',n:1},{l:'Réduction de capital',w:'21mm',n:1}],R1);
     T([{l:'Rubriques'},{l:'Résultat de l’exercice',w:'28mm',n:1},{l:'Autres mouvements',w:'28mm',n:1},{l:'Montant à la clôture de l’exercice',w:'28mm',n:1}],R2)}
@@ -460,7 +464,9 @@ function paginate(D){
   const frag=h=>{tpl.innerHTML=h.trim();return tpl.content.firstElementChild};
   const trFrag=h=>{tpl.innerHTML='<table><tbody>'+h+'</tbody></table>';return tpl.content.querySelector('tr')};
   const toNew=el=>{const k=[];while(body.lastElementChild&&body.lastElementChild.classList.contains('kwn')&&body.childElementCount>1){k.unshift(body.lastElementChild);body.lastElementChild.remove()}newPage();k.forEach(x=>body.appendChild(x));body.appendChild(el)};
-  const place=el=>{body.appendChild(el);if(over()&&body.childElementCount>1){el.remove();toNew(el)}};
+  /* Avant de passer à la page suivante, essaie de resserrer les lignes de la page pour y faire tenir la fin */
+  const dense=()=>{if(body.classList.contains('dn'))return false;body.classList.add('dn');if(!over())return true;body.classList.remove('dn');return false};
+  const place=el=>{body.appendChild(el);if(over()&&body.childElementCount>1&&!dense()){el.remove();toNew(el)}};
   let fresh=false;
   for(const u of D.U){
     if(u.k==='cover'){const pg=newPage('cover');pg.innerHTML=cover();continue}
@@ -473,7 +479,8 @@ function paginate(D){
       const mk=()=>frag(`<table class="t ${u.cls||''}">${cg(u.cols)}${thd(u.cols)}<tbody></tbody></table>`);
       if(u.rows.length<=14){const t=mk();t.tBodies[0].innerHTML=u.rows.join('');place(t);continue}
       let t=mk();place(t);let tb=t.tBodies[0];
-      for(const h of u.rows){const tr=trFrag(h);tb.appendChild(tr);
+      for(let i=0;i<u.rows.length;i++){const tr=trFrag(u.rows[i]);tb.appendChild(tr);
+        if(over()&&u.rows.length-i<=12&&!body.classList.contains('dn')){const add=u.rows.slice(i+1).map(trFrag);add.forEach(x=>tb.appendChild(x));if(dense())break;add.forEach(x=>x.remove())}
         if(over()){tr.remove();const mv=[tr];if(/x-[gtr]\b/.test(tr.className)&&tb.rows.length>1&&!/x-h/.test(tb.lastElementChild.className)){mv.unshift(tb.lastElementChild);tb.lastElementChild.remove()}if(!tb.rows.length){t.remove();toNew(t)}else{newPage();t=mk();body.appendChild(t);tb=t.tBodies[0]}mv.forEach(x=>tb.appendChild(x))}}
     }
   }
@@ -536,6 +543,10 @@ const CSS=`
 .ca-doc tr.x-r td:first-child{text-align:right}
 .ca-doc tr.x-g td{font-weight:600;background:#cfd0ea}
 .ca-doc tbody tr:first-child td{border-top:0}
+.ca-doc .pg-b.dn table.t td{padding-top:.42mm;padding-bottom:.42mm;line-height:1.2}
+.ca-doc .pg-b.dn tr.x-h td{padding-top:.9mm}
+.ca-doc .pg-b.dn tr.x-sp td{height:1.6mm}
+.ca-doc .pg-b.dn table.t{margin-bottom:3mm}
 .ca-doc .toc{margin:4mm 7mm 0 10mm}
 .ca-doc .anc{position:relative;top:-4mm}
 .ca-doc a.tc{color:inherit;text-decoration:none;cursor:pointer}

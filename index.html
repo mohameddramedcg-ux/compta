@@ -211,6 +211,30 @@ function ensureAcc(n,l){if(!S.accounts.some(a=>a[0]===n))S.accounts.push([n,l]);
 const PL=new Map(PCG);
 const need=n=>ensureAcc(n,PL.get(n)||'Compte '+n);
 function ensureAm(acc){const n='28'+acc.slice(1);if(!AM.has(n))ensureAcc(n,'Amortissements '+(lab(acc)||acc).replace(/^./,c=>c.toLowerCase()));return n}
+const amOf=a=>a.am||'28'+a.acc.slice(1);
+/* Comptes détaillés : 512100100 pour 512, s'il est utilisé dans les écritures */
+function useCount(){const c={},imp=new Set();for(const e of S.entries){const ib=e.j==='RB'||(e.j==='AN'&&/reprise de balance/.test(e.lib));for(const l of e.lines){c[l[0]]=(c[l[0]]||0)+1;if(ib)imp.add(l[0])}}Object.defineProperty(c,'imp',{value:imp});return c}
+function detailed(a,cnt=useCount()){if(!/^\d+$/.test(a)||cnt.imp.has(a))return [];/* un compte repris d'une balance fait partie du plan d'origine */return [...AM.keys()].filter(b=>b!==a&&b.length>a.length&&/^\d+$/.test(b)&&b.startsWith(a)&&cnt[b]).sort((x,y)=>cnt[y]-cnt[x]).slice(0,3)}
+function pref(n,l){const d=detailed(n);if(d.length)return d[0];ensureAcc(n,l||PL.get(n)||'Compte '+n);return n}
+/* Solde d'ouverture d'un exercice : à-nouveaux s'il y en a, sinon cumul des écritures antérieures */
+function openTot(f){const an=e=>e.j==='AN'&&e.date===f.s;return S.entries.some(an)?totals(an):totals(e=>e.date<f.s)}
+/* Immobilisations présentes dans la balance d'ouverture mais absentes du registre */
+function repCand(){
+  const f=FY(),m=openTot(f),bal=a=>{const v=m.get(a);return v?v.d-v.c:0},core=x=>x.replace(/0+$/,'');
+  const G=[...m.keys()].filter(a=>/^2[01]/.test(a)&&!/^(211|206|207)/.test(a)&&bal(a)>0&&!S.assets.some(x=>x.acc===a)).sort();
+  const A28=[...m.keys()].filter(a=>a.startsWith('28')&&bal(a)<0);
+  const link=a=>{const c=core(a.slice(1));let best=null,bl=0;for(const b of A28){const k=core(b.slice(2));if(k&&c.startsWith(k)&&k.length>bl){best=b;bl=k.length}}return best};
+  const L=G.map(a=>({acc:a,base:bal(a),am:link(a),cum:0}));
+  for(const b of new Set(L.map(x=>x.am).filter(Boolean))){const P=L.filter(x=>x.am===b),tb=P.reduce((s,x)=>s+x.base,0),tot=-bal(b);let left=tot;
+    P.forEach((x,i)=>{x.cum=i===P.length-1?left:Math.round(tot*x.base/tb);x.cum=Math.min(x.cum,x.base);left-=x.cum})}
+  return {f,d:addD(f.s,-1),L};
+}
+/* Affectation du résultat : solde des comptes 12 à la date de l'assemblée */
+function affInfo(date,src){
+  const f=fyOf(date),an=f&&S.entries.some(e=>e.j==='AN'&&e.date===f.s),m=totals(e=>e.date<=date&&e.src!==src&&(!an||e.date>=f.s)),res=-sp(m,'12'),ran=-sp(m,'11'),cap=-sp(m,'101'),rl0=-sp(m,'1061');
+  const base=res+Math.min(ran,0),sug=res>0&&base>0?Math.max(0,Math.min(Math.round(base*0.05),Math.round(cap*0.1)-rl0)):0;
+  return {m,res,ran,sug,old:S.entries.find(e=>e.src===src)};
+}
 
 /* Validation : numérotation continue par exercice, dans l'ordre chronologique, puis verrouillage */
 function validate(upto,vd){
@@ -235,7 +259,11 @@ function periods(d0,need){
 function sched(a){
   const R=[],n=+a.dur,P=periods(a.date,n+3);let rem=a.base,cum=0;
   const push=(p,dot)=>{dot=Math.min(Math.max(0,Math.round(dot)),rem);if(rem-dot<=5)dot=rem;rem-=dot;cum+=dot;R.push({y:p.k,s:p.s,e:p.e,dot,cum,vnc:rem})};
-  if(a.mode==='D'&&n>=3){const t=COEF(n)/n;let left=n*12;
+  if(a.rep){/* Reprise d'une balance : amortissements déjà pratiqués à la date de reprise, valeur nette étalée sur la durée restante */
+    const rd=a.rep.d,st=addD(rd,1),endL=addD(shiftM(a.date,n*12),-1),tot=endL>=st?d360d(st,endL):0,v=a.base-a.rep.cum;rem=v;cum=a.rep.cum;
+    for(const p of P){if(p.e<rd)continue;if(p.e===rd){R.push({y:p.k,s:p.s,e:p.e,dot:0,cum,vnc:a.base-cum});continue}if(rem<=0)break;
+      const from=p.s>st?p.s:st,dot=tot&&p.e<endL?v*d360d(from,p.e)/tot:rem;push(p,dot);R[R.length-1].vnc=a.base-cum}}
+  else if(a.mode==='D'&&n>=3){const t=COEF(n)/n;let left=n*12;
     for(let k=0;k<P.length&&rem>0;k++){const p=P[k],full=mon(p.s,p.e),pm=k?full:mon(a.date,p.e);
       push(p,k===0?a.base*t*pm/12:left<=pm?rem:Math.max(rem*t*pm/12,rem*pm/left));left-=k?pm:Math.max(full,pm)}}
   else{const an=a.base/n;for(let k=0;k<P.length&&rem>0;k++){const p=P[k];push(p,an*d360d(k?p.s:a.date,p.e)/360)}}
@@ -248,21 +276,21 @@ const perLab=r=>{const f=S.fy.find(x=>x.e===r.e);return f?fyLab(f):fyLab0(r)};
 const rowY=(a,Y)=>sched(a).find(r=>r.y===Y);
 const cumEnd=(a,Y)=>{let c=0;for(const r of sched(a))if(r.e<=Y)c=r.cum;return c};
 const inService=(a,Y)=>a.date<=Y&&!(a.out&&a.out.date<=Y);
-function dotDue(Y){const g=new Map();let t=0;for(const a of S.assets){if(a.out&&a.out.date<=Y)continue;const r=rowY(a,Y);if(r&&r.dot){const n='28'+a.acc.slice(1);g.set(n,(g.get(n)||0)+r.dot);t+=r.dot}}return {g,t}}
+function dotDue(Y){const g=new Map();let t=0;for(const a of S.assets){if(a.out&&a.out.date<=Y)continue;const r=rowY(a,Y);if(r&&r.dot){const n=amOf(a);g.set(n,(g.get(n)||0)+r.dot);t+=r.dot}}return {g,t}}
 function dotState(Y){const {t}=dotDue(Y),e=S.entries.find(x=>x.src==='dot'+Y),b=e?e.lines.reduce((s,l)=>s+l[1],0):0;
   return {t,e,txt:!t&&!e?'Aucune dotation':e&&e.num?'Validées':e&&b===t?'Comptabilisées':e?'À mettre à jour':'À comptabiliser',todo:t>0&&(!e||(!e.num&&b!==t))}}
 function bookDot(Y){const d=Y,L=fyLab(fyOf(Y));if(d<=S.lock)return 'L’exercice '+L+' est validé : impossible de comptabiliser au '+fd(d)+'.';
   const {g,t}=dotDue(Y);if(!t)return 'Aucune dotation à comptabiliser pour '+L+'.';
-  need('6811');for(const a of S.assets)ensureAm(a.acc);
+  need('6811');for(const a of S.assets)if(!a.am)ensureAm(a.acc);
   return replaceGen('dot'+Y,{date:d,pd:d,j:'OD',ref:'DOT-'+ymd(Y),lib:'Dotations aux amortissements '+L,lines:[['6811',t,0],...[...g].map(([n,v])=>[n,0,v])]})?'':'Dotations '+L+' déjà validées.'}
 function cede(a,date,price){
   if(!okDate(date))return 'Indiquez la date de cession.';
   if(date<=S.lock)return 'Cette date est dans une période validée (jusqu’au '+fd(S.lock)+').';
   if(date<a.date)return 'La cession ne peut pas précéder la mise en service.';
   if(!fyOf(date))return 'Aucun exercice ne couvre cette date : créez-le dans l’onglet Exercices et balances.';
-  a.out={date,price};const Y=fyOf(date).e,r=rowY(a,Y),dot=r?r.dot:0,cum=cumEnd(a,Y),vnc=a.base-cum,n=ensureAm(a.acc);
-  need('6811');need('657');need('757');
-  const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push(['512',price,0],['757',0,price]);
+  a.out={date,price};const Y=fyOf(date).e,r=rowY(a,Y),dot=r?r.dot:0,cum=cumEnd(a,Y),vnc=a.base-cum,n=a.am||ensureAm(a.acc);
+  need('6811');need('657');need('757');const bk=pref('512');
+  const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push([bk,price,0],['757',0,price]);
   if(!replaceGen('ces'+a.id,{date,pd:date,j:'OD',ref:'CES-'+a.id,lib:(price?'Cession ':'Mise au rebut ')+a.lib,lines:L})){a.out=null;return 'Écriture de cession déjà validée.'}
   return '';
 }
@@ -547,6 +575,11 @@ V.balance=()=>{
 <div class="scroll"><table><thead><tr><th>Compte</th><th>Intitulé</th><th class="n">Total débit</th><th class="n">Total crédit</th><th class="n">Solde débiteur</th><th class="n">Solde créditeur</th></tr></thead><tbody>${h||'<tr><td colspan="6" class="empty">Aucun mouvement.</td></tr>'}</tbody><tfoot><tr class="tot"><td colspan="2">Totaux</td>${T.map(x=>`<td class="n">${num(x)||'0,00'}</td>`).join('')}</tr></tfoot></table></div>`;
 };
 
+function repPanel(){
+  const k=repCand();if(!k.L.length)return '';
+  return `<div class="panel" style="margin-bottom:16px"><h3>Immobilisations de la balance à reprendre dans le registre</h3><p class="note" style="margin-top:0">Ces comptes figurent dans la balance d’ouverture de l’exercice ${esc(fyLab(k.f))} mais aucune immobilisation du registre ne leur correspond : sans elles, aucune dotation n’est calculée. Indiquez la date de mise en service et la durée totale d’amortissement ; la valeur nette au ${fd(k.d)} est amortie en linéaire sur la durée restante. Les amortissements déjà pratiqués restent sur le compte indiqué.</p>
+<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th class="n">Valeur brute</th><th class="n">Amortissements au ${fd(k.d)}</th><th class="n">Valeur nette</th><th>Mise en service</th><th>Durée (ans)</th><th></th></tr></thead><tbody>${k.L.map((x,i)=>`<tr><td class="acc">${esc(x.acc)}</td><td><input id="rp-l-${i}" value="${esc(lab(x.acc))}" aria-label="Désignation ${esc(x.acc)}"></td><td class="n">${eur(x.base)}</td><td class="n">${eur(x.cum)}${x.am?`<span class="al">${esc(x.am)}</span>`:'<span class="al">aucun compte 28 trouvé</span>'}</td><td class="n">${eur(x.base-x.cum)}</td><td><input type="date" id="rp-d-${i}" max="${k.d}" aria-label="Mise en service ${esc(x.acc)}"></td><td><input type="number" id="rp-n-${i}" min="1" max="50" value="5" style="width:5em" aria-label="Durée ${esc(x.acc)}"></td><td><button class="sm pri" data-act="repAdd" data-i="${i}">Ajouter au registre</button></td></tr>`).join('')}</tbody></table></div><p class="err" id="rperr" role="alert" style="margin:6px 0 0"></p></div>`;
+}
 V.immobilisations=()=>{
   const Y=S.year,A=[...S.assets].sort((a,b)=>a.date<b.date?-1:1),ds=dotState(Y);let vb=0,ac=0;
   for(const a of A)if(inService(a,Y)){vb+=a.base;ac+=cumEnd(a,Y)}
@@ -558,7 +591,7 @@ V.immobilisations=()=>{
     return h}).join('');
   return `<div class="head"><div><h2>Valeur nette des immobilisations : ${eur(vb-ac)} au ${fd(Y)}</h2><p>${A.length} immobilisation${A.length>1?'s':''} au registre. Dotation ${esc(YLb)} : ${eur(ds.t)}, ${ds.txt.toLowerCase()}.</p></div>${ds.t&&!(ds.e&&ds.e.num)?`<button class="pri" data-act="dot">${ds.e?'Mettre à jour':'Comptabiliser'} les dotations ${esc(YLb)}</button>`:''}</div>
 <div class="kpis k3"><div class="kpi"><span>Valeur brute en service</span><b>${eur(vb)}</b></div><div class="kpi"><span>Amortissements cumulés</span><b>${eur(ac)}</b></div><div class="kpi"><span>Dotation ${esc(YLb)}</span><b>${eur(ds.t)}</b><small>${esc(ds.txt)}</small></div></div>
-<div class="cols wide"><div class="panel"><h3>Registre des immobilisations</h3><div class="scroll"><table><thead><tr><th>Immobilisation</th><th>Mise en service</th><th class="n">Valeur HT</th><th>Durée</th><th class="n">Dotation ${esc(YLb)}</th><th class="n">Cumul au ${fd(Y)}</th><th class="n">Valeur nette</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">Aucune immobilisation.</td></tr>'}</tbody></table></div><p class="note">Plan calculé par exercice comptable. Linéaire : prorata temporis en jours (année de 360 jours). Dégressif : prorata en mois, coefficients 1,25 (3-4 ans), 1,75 (5-6 ans), 2,25 (au-delà), bascule en linéaire quand il devient plus favorable.</p></div>
+${repPanel()}<div class="cols wide"><div class="panel"><h3>Registre des immobilisations</h3><div class="scroll"><table><thead><tr><th>Immobilisation</th><th>Mise en service</th><th class="n">Valeur HT</th><th>Durée</th><th class="n">Dotation ${esc(YLb)}</th><th class="n">Cumul au ${fd(Y)}</th><th class="n">Valeur nette</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">Aucune immobilisation.</td></tr>'}</tbody></table></div><p class="note">Plan calculé par exercice comptable. Linéaire : prorata temporis en jours (année de 360 jours). Dégressif : prorata en mois, coefficients 1,25 (3-4 ans), 1,75 (5-6 ans), 2,25 (au-delà), bascule en linéaire quand il devient plus favorable.</p></div>
 <form class="panel" id="asf"><h3>Ajouter une immobilisation</h3><div class="grid one">
 <div><label for="i-l">Désignation</label><input id="i-l" placeholder="Véhicule utilitaire"></div>
 <div><label for="i-a">Compte</label><input id="i-a" list="acs2" value="2183"></div>
@@ -608,6 +641,36 @@ V.echanges=()=>{
 <div><label for="bk-rules">Règles : mot du libellé = compte</label><textarea id="bk-rules" spellcheck="false">${esc(S.rules)}</textarea><p class="note">Une règle par ligne. La première qui correspond l’emporte ; un compte inexistant est ignoré.</p></div></div></div></div>`;
 };
 
+function affDate(){const cf=FY();let d=ui.affD;if(!d||!inFY(cf,d)){d=today();if(d<cf.s)d=cf.s;if(d>cf.e)d=cf.e}return d}
+function affPanel(){
+  const cf=FY(),src='aff'+cf.s,d=affDate(),k=affInfo(d,src),ro=d<=S.lock||(k.old&&k.old.num);
+  let body;
+  if(k.old&&k.old.num)body=`<p>L’affectation du résultat de cet exercice est validée (${fd(k.old.date)}).</p>`;
+  else if(!k.res)body=`<p class="note">Aucun résultat en attente d’affectation au ${fd(d)} : les comptes 120 et 129 sont soldés.${S.entries.some(e=>e.j==='AN'&&e.date===cf.s)?'':' Générez d’abord les à-nouveaux de l’exercice.'}</p>`;
+  else if(k.res<0)body=`<p>La perte de <b>${eur(-k.res)}</b> sera portée en report à nouveau débiteur (119).</p>`;
+  else body=`${k.ran<0?`<label class="ck"><input type="checkbox" id="aff-ap" checked>Apurer d’abord le report à nouveau débiteur (${eur(-k.ran)})</label>`:''}<div class="grid" style="margin-top:8px"><div><label for="aff-rl">Réserve légale (1061)</label><input id="aff-rl" class="n" inputmode="decimal" value="${k.sug?num(k.sug):''}"></div><div><label for="aff-ar">Autres réserves (1068)</label><input id="aff-ar" class="n" inputmode="decimal"></div><div><label for="aff-dv">Dividendes (457)</label><input id="aff-dv" class="n" inputmode="decimal"></div></div><p class="note">Le solde va au report à nouveau (110). Réserve légale proposée : 5 % du bénéfice, jusqu’à 10 % du capital.</p>`;
+  return `<form class="panel" id="afff" style="margin-bottom:16px"><h3>Affectation du résultat</h3><p class="note" style="margin-top:0">Après l’assemblée générale, solde les comptes 120 et 129 (résultat de l’exercice précédent, et résultats antérieurs non affectés) vers le report à nouveau, les réserves ou les dividendes. L’écriture est passée dans le journal OD de l’exercice ${esc(YL())}.</p>
+<div class="grid"><div><label for="aff-d">Date de l’assemblée</label><input type="date" id="aff-d" min="${cf.s}" max="${cf.e}" value="${d}"></div><div class="kpi" style="margin:0"><span>Résultat à affecter au ${fd(d)}</span><b class="${k.res>=0?'ok':'bad'}">${eur(k.res)}</b>${k.old&&!k.old.num?'<small>Une affectation existe : elle sera remplacée</small>':''}</div></div>${body}
+${!ro&&k.res?'<div class="acts" style="margin-top:10px"><button class="pri" type="submit">Comptabiliser l’affectation</button></div>':''}${d<=S.lock&&!(k.old&&k.old.num)?`<p class="note">Période validée jusqu’au ${fd(S.lock)} : choisissez une date postérieure.</p>`:''}<p class="err" id="afferr" role="alert" style="margin:6px 0 0"></p></form>`;
+}
+function submitAff(){
+  const err=t=>{$('#afferr').textContent=t},cf=FY(),date=$('#aff-d').value,src='aff'+cf.s;
+  if(!okDate(date)||!inFY(cf,date))return err('La date doit être dans l’exercice '+YL()+'.');
+  if(date<=S.lock)return err('Période validée jusqu’au '+fd(S.lock)+'.');
+  const k=affInfo(date,src);if(!k.res)return err('Aucun résultat à affecter à cette date.');
+  const L=[];for(const [a,v] of [...k.m].sort())if(a.startsWith('12')){const x=v.d-v.c;if(x)L.push(x<0?[a,-x,0]:[a,0,x])}
+  let det='';
+  if(k.res<0){L.push([pref('119','Report à nouveau (solde débiteur)'),-k.res,0]);det='perte portée en report à nouveau'}
+  else{let left=k.res;const rl=toC($('#aff-rl').value),ar=toC($('#aff-ar').value),dv=toC($('#aff-dv').value),ap=$('#aff-ap')?.checked,use=[];
+    if(rl<0||ar<0||dv<0)return err('Les montants doivent être positifs.');
+    if(ap&&k.ran<0){const x=Math.min(left,-k.ran);use.push(['119',x,'Report à nouveau (solde débiteur)']);left-=x}
+    if(rl+ar+dv>left)return err('Réserves et dividendes dépassent le montant disponible : '+eur(left)+'.');
+    if(rl)use.push(['1061',rl,'Réserve légale']);if(ar)use.push(['1068',ar,'Autres réserves']);if(dv)use.push(['457',dv,'Associés - dividendes à payer']);left-=rl+ar+dv;
+    if(left)use.push(['110',left,'Report à nouveau (solde créditeur)']);
+    for(const [a,x,l] of use)L.push([pref(a,l),0,x]);det=use.map(([a,x,l])=>l.toLowerCase()+' '+eur(x)).join(', ')}
+  if(!replaceGen(src,{date,pd:date,j:'OD',ref:'AFF-'+ymd(date),lib:'Affectation du résultat',lines:L}))return err('L’affectation de cet exercice est déjà validée.');
+  commit('Affectation du résultat comptabilisée au '+fd(date)+' : '+det+'.');
+}
 V.exercices=()=>{
   const cf=FY(),last=S.fy[S.fy.length-1],first=S.fy[0],B=ui.bal,ns=addD(last.e,1),pe=addD(first.s,-1);
   const rows=S.fy.map((f,i)=>{const E=S.entries.filter(e=>inFY(f,e.date)),nv=E.filter(e=>!e.num).length,m=totals(e=>inFY(f,e.date)),res=-sp(m,'7')-sp(m,'6'),rb=E.some(e=>e.j==='RB');
@@ -637,12 +700,17 @@ ${B.type==='clo'?`<label class="ck" style="align-self:end"><input type="checkbox
 ${k.block?`<p class="err" role="alert">${esc(k.block)}</p>`:''}<div class="acts" style="margin-top:12px">${k.block?'':`<button class="pri" data-act="balImp">Importer la balance</button>`}<button data-act="balNo">Annuler</button></div>`}
   return `<div class="head"><div><h2>Exercices comptables</h2><p>${S.fy.length} exercice${S.fy.length>1?'s':''}, du ${fd(first.s)} au ${fd(last.e)}. L’exercice affiché (${esc(YL())}) se choisit aussi en haut de page ; la plaquette le compare à l’exercice qui le précède.</p></div></div>
 <div class="panel"><div class="scroll"><table><thead><tr><th>Exercice</th><th>Début</th><th>Fin</th><th class="n">Durée</th><th class="n">Écritures</th><th class="n">Résultat</th><th>Statut</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
-<div class="cols"><form class="panel" id="fyn"><h3>Exercice suivant</h3><p class="note" style="margin-top:0">Commence le ${fd(ns)}. Pour changer de date de clôture, choisissez une autre date de fin : exercice court ou long, de 1 à 24 mois.</p><div class="grid"><div><label for="fyn-e">Date de clôture</label><input type="date" id="fyn-e" value="${endAfter(ns,12)}"></div><div class="acts" style="align-self:end"><button class="pri" type="submit">Créer l’exercice</button></div></div><p class="err" id="fynerr" role="alert" style="margin:6px 0 0"></p></form>
+${affPanel()}<div class="cols"><form class="panel" id="fyn"><h3>Exercice suivant</h3><p class="note" style="margin-top:0">Commence le ${fd(ns)}. Pour changer de date de clôture, choisissez une autre date de fin : exercice court ou long, de 1 à 24 mois.</p><div class="grid"><div><label for="fyn-e">Date de clôture</label><input type="date" id="fyn-e" value="${endAfter(ns,12)}"></div><div class="acts" style="align-self:end"><button class="pri" type="submit">Créer l’exercice</button></div></div><p class="err" id="fynerr" role="alert" style="margin:6px 0 0"></p></form>
 <form class="panel" id="fyp"><h3>Exercice antérieur</h3><p class="note" style="margin-top:0">Se termine le ${fd(pe)}. Créez-le pour y reprendre la balance N-1 : elle alimente les comparaisons de la plaquette et les à-nouveaux.</p><div class="grid"><div><label for="fyp-s">Date de début</label><input type="date" id="fyp-s" value="${shiftM(first.s,-12)}"></div><div class="acts" style="align-self:end"><button type="submit">Créer l’exercice antérieur</button></div></div><p class="err" id="fyperr" role="alert" style="margin:6px 0 0"></p></form></div>
 <div class="cols"><div class="panel" style="grid-column:1/-1"><h3>Importer une balance</h3><p class="note" style="margin-top:0">Fichier CSV exporté d’un autre logiciel ou d’un tableur (dans Excel : Enregistrer sous, CSV). Colonnes attendues : numéro de compte, libellé, puis soldes débiteur et créditeur, totaux débit et crédit, ou solde signé. Les lignes de total sont ignorées et les comptes inconnus créés avec leur libellé. La balance doit être équilibrée.</p>
 <label for="balf">Balance (.csv)</label><input type="file" id="balf" accept=".csv,.txt,text/csv,text/plain"><p class="err" id="balerr" role="alert" style="margin:6px 0 0"></p>${bal}</div></div>`;
 };
 
+function dupPanel(){
+  const cnt=useCount(),keep=S.keepShort||[],P=Object.keys(cnt).filter(a=>!keep.includes(a)).sort().map(a=>[a,detailed(a,cnt)]).filter(x=>x[1].length);
+  if(!P.length)return '';
+  return `<div class="panel"><h3>Comptes en double</h3><p class="note" style="margin-top:0">Des écritures utilisent un compte général alors qu’un compte détaillé existe, par exemple après l’import d’une balance. Reportez les écritures en brouillard sur le compte détaillé ; les écritures validées ne changent pas.</p>${P.map(([a,c])=>`<div style="padding:8px 0;border-top:1px solid var(--ln)"><b class="acc">${esc(a)}</b> ${esc(lab(a))} · ${cnt[a]} ligne${cnt[a]>1?'s':''}<div class="acts" style="margin-top:6px">${c.map(b=>`<button class="sm" data-act="mvAcc" data-a="${esc(a)}" data-b="${esc(b)}">Reporter sur ${esc(b)} ${esc(lab(b))}</button>`).join('')}<button class="sm" data-act="mvKeep" data-a="${esc(a)}">Garder ${esc(a)}</button></div></div>`).join('')}</div>`;
+}
 V.plan=()=>{
   const cnt={};for(const e of S.entries)for(const l of e.lines)cnt[l[0]]=(cnt[l[0]]||0)+1;
   const acs=[...S.accounts].sort((x,y)=>x[0]<y[0]?-1:1),ju=new Set(S.entries.map(e=>e.j));
@@ -655,7 +723,7 @@ V.plan=()=>{
 <ol class="note" style="padding-left:18px;margin:0 0 12px"><li>Créez un dépôt privé, par exemple <i>compta-donnees</i> : <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>.</li><li>Créez un jeton à accès précis : <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">nouveau jeton</a>. Accès : uniquement ce dépôt ; permission <i>Contents</i> : <i>Read and write</i>.</li><li>Collez le dépôt et le jeton ci-dessous. Sur vos autres appareils, utilisez « Copier le dépôt et le jeton » sur un appareil déjà connecté, puis « Coller » ici.</li></ol>
 <div class="acts" style="margin-bottom:12px"><button type="button" class="pri" data-act="syPaste">Coller le dépôt et le jeton</button></div>
 <div class="grid one"><div><label for="sy-r">Dépôt privé (compte/nom)</label><input id="sy-r" placeholder="votre-compte/compta-donnees" autocomplete="off" spellcheck="false"></div><div><label for="sy-t">Jeton d’accès</label><input id="sy-t" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div><button class="pri" type="submit">Activer la synchronisation</button><p class="err" id="syerr" role="alert" style="margin:0"></p><p class="note" style="margin:0">Le jeton reste dans ce navigateur. Sur un ordinateur partagé, déconnectez l’appareil après usage.</p></div>`}</form>
-<div class="panel"><h3>Données</h3><p class="note" style="margin-top:0">${S.sample?'Le logiciel contient des données d’exemple.':`${S.entries.length} écritures et ${S.assets.length} immobilisations.`}</p>${ui.clr?`<p>Effacer définitivement toutes les écritures et immobilisations de ce navigateur ?</p><div class="acts"><button class="dg" data-act="clearOk">Oui, tout effacer</button><button data-act="clearNo">Annuler</button></div>`:`<button class="dg" data-act="clear">${S.sample?'Effacer les données d’exemple':'Tout effacer'}</button>`}</div></div></div>`;
+${dupPanel()}<div class="panel"><h3>Données</h3><p class="note" style="margin-top:0">${S.sample?'Le logiciel contient des données d’exemple.':`${S.entries.length} écritures et ${S.assets.length} immobilisations.`}</p>${ui.clr?`<p>Effacer définitivement toutes les écritures et immobilisations de ce navigateur ?</p><div class="acts"><button class="dg" data-act="clearOk">Oui, tout effacer</button><button data-act="clearNo">Annuler</button></div>`:`<button class="dg" data-act="clear">${S.sample?'Effacer les données d’exemple':'Tout effacer'}</button>`}</div></div></div>`;
 };
 
 let stT='',pub=0;
@@ -755,6 +823,17 @@ const ACT={
   restore(){if(!S.trash||S.trash.date<=S.lock)return;S.entries.push(S.trash);S.trash=null;commit('Écriture restaurée.')},
   valOk(){const n=validate(ui.val.d);ui.val=null;commit(n+' écriture'+(n>1?'s':'')+' validée'+(n>1?'s':'')+' jusqu’au '+fd(S.lock)+'.')},
   valNo(){ui.val=null;render()},
+  shortFix(b){for(const l of ui.draft.lines)if(l.a.trim()===b.dataset.a)l.a=b.dataset.b;render();submitEntry()},
+  shortKeep(b){S.keepShort=[...new Set([...(S.keepShort||[]),b.dataset.a])];submitEntry();save()},
+  mvAcc(b){const a=b.dataset.a,t=b.dataset.b;let n=0,v=0;for(const e of S.entries){if(!e.lines.some(l=>l[0]===a))continue;if(e.num||e.date<=S.lock){v++;continue}e.lines=e.lines.map(l=>l[0]===a?[t,l[1],l[2]]:l);n++}
+    commit(n+' écriture'+(n>1?'s':'')+' reportée'+(n>1?'s':'')+' de '+a+' sur '+t+'.'+(v?' '+v+' écriture'+(v>1?'s':'')+' validée'+(v>1?'s':'')+' reste'+(v>1?'nt':'')+' sur '+a+' (non modifiable'+(v>1?'s':'')+').':''))},
+  mvKeep(b){S.keepShort=[...new Set([...(S.keepShort||[]),b.dataset.a])];commit('Le compte '+b.dataset.a+' est conservé.')},
+  repAdd(b){const i=+b.dataset.i,k=repCand(),x=k.L[i],er=t=>{$('#rperr').textContent=t};if(!x)return;
+    const lib=$('#rp-l-'+i).value.trim()||lab(x.acc)||x.acc,date=$('#rp-d-'+i).value,dur=+$('#rp-n-'+i).value;
+    if(!okDate(date)||date>k.d)return er(x.acc+' : indiquez une date de mise en service au plus tard le '+fd(k.d)+'.');
+    if(!Number.isInteger(dur)||dur<1||dur>50)return er(x.acc+' : durée entre 1 et 50 ans.');
+    const a={id:++S.aseq,lib,acc:x.acc,date,base:x.base,dur,mode:'L',out:null,rep:{d:k.d,cum:x.cum}};if(x.am)a.am=x.am;else ensureAm(x.acc);S.assets.push(a);
+    const r=sched(a).find(r=>r.e>k.d);commit(lib+' repris au registre. Dotation '+(r?perLab(r)+' : '+eur(r.dot):'nulle')+'.')},
   dot(){const e=bookDot(S.year);if(e){ui.flash=e;render()}else commit('Dotations aux amortissements '+YL()+' comptabilisées au '+fd(S.year)+' (journal OD).')},
   plan(b){ui.openA=ui.openA===+b.dataset.id?null:+b.dataset.id;render()},
   cesOpen(b){ui.ces=+b.dataset.id;render()},cesNo(){ui.ces=null;render()},
@@ -810,6 +889,8 @@ function submitEntry(){
   const D=L.reduce((s,l)=>s+l[1],0),C=L.reduce((s,l)=>s+l[2],0);
   if(L.length<2||D!==C||!D)return err('L’écriture doit comporter au moins deux lignes équilibrées.');
   const old=ui.edit&&S.entries.find(x=>x.id===ui.edit);if(old&&old.num)return err('Cette écriture a été validée entre-temps.');
+  {const cnt=useCount(),keep=S.keepShort||[],hit=[...new Set(L.map(l=>l[0]))].filter(a=>!keep.includes(a)).map(a=>[a,detailed(a,cnt)]).find(x=>x[1].length);
+    if(hit){const [a,c]=hit;$('#err').innerHTML=`Le compte <b>${esc(a)}</b> est un compte général, alors que ${c.length>1?'les comptes détaillés':'le compte détaillé'} ${c.map(b=>`<b>${esc(b)}</b> (${esc(lab(b))})`).join(', ')} ${c.length>1?'sont utilisés':'est utilisé'} dans vos écritures. <span class="acts" style="display:inline-flex;margin-top:6px">${c.map(b=>`<button type="button" class="sm pri" data-act="shortFix" data-a="${esc(a)}" data-b="${esc(b)}">Utiliser ${esc(b)}</button>`).join('')}<button type="button" class="sm" data-act="shortKeep" data-a="${esc(a)}">Garder ${esc(a)}</button></span>`;return}}
   const e={id:ui.edit||++S.seq,date:d.date,pd:okDate(d.pd)?d.pd:d.date,j:d.j,ref:d.ref.trim(),lib:d.lib.trim(),lines:L};
   if(old)Object.assign(old,e);else S.entries.push(e);
   const msg=(old?'Écriture modifiée':'Écriture enregistrée')+' : '+e.lib+', '+eur(D)+'.';
@@ -828,7 +909,7 @@ function submitAsset(){
   if(ent&&!fyOf(date))return err('Aucun exercice ne couvre la date d’achat : créez-le dans Exercices et balances, ou décochez la case.');
   if(ent&&date<=S.lock)return err('Écriture d’achat impossible : période validée jusqu’au '+fd(S.lock)+'. Décochez la case.');
   const a={id:++S.aseq,lib,acc,date,base,dur,mode,out:null};S.assets.push(a);ensureAm(acc);
-  if(ent){const tva=Math.round(base*t/100);need('404');need('44562');S.entries.push({id:++S.seq,date,pd:date,j:'AC',ref:'IMMO-'+a.id,lib:'Acquisition '+lib,lines:[[acc,base,0],...(tva?[['44562',tva,0]]:[]),['404',0,base+tva]],src:'acq'+a.id})}
+  if(ent){const tva=Math.round(base*t/100),fo=pref('404'),tv=pref('44562');S.entries.push({id:++S.seq,date,pd:date,j:'AC',ref:'IMMO-'+a.id,lib:'Acquisition '+lib,lines:[[acc,base,0],...(tva?[[tv,tva,0]]:[]),[fo,0,base+tva]],src:'acq'+a.id})}
   commit(lib+' ajouté au registre'+(ent?' et écriture d’achat passée':'')+'.');
 }
 
@@ -841,6 +922,7 @@ root.addEventListener('input',e=>{const t=e.target;
 root.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='fj'||t.id==='fm'){ui[t.id]=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='gl'){ui.gl=t.value;render()}
+  else if(t.id==='aff-d'){ui.affD=t.value;render()}
   else if(t.id==='yr'){S.year=t.value;ui.draft=null;commit('')}
   else if(t.id==='a-t')opChange();
   else if(t.dataset.bl){ui.bal.map[t.dataset.bl]=+t.value;render()}
@@ -859,6 +941,7 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='imp'&&t.files[0]){try{const o=JSON.parse(await readText(t.files[0]));if(!o||!Array.isArray(o.entries)||!Array.isArray(o.accounts))throw 0;S=migrate(o);commit('Sauvegarde importée : '+S.entries.length+' écritures, '+S.assets.length+' immobilisations.')}catch(x){$('#imperr').textContent='Fichier de sauvegarde invalide.'}}});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='ef')submitEntry();
+  else if(f.id==='afff')submitAff();
   else if(f.id==='syf'){const repo=$('#sy-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),tok=$('#sy-t').value.trim();
     if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('#syerr').textContent='Indiquez le dépôt sous la forme compte/nom.';return}if(!tok){$('#syerr').textContent='Collez le jeton d’accès.';return}
     $('#syerr').textContent='Connexion…';syConnect(repo,tok).then(m=>{ui.flash=m;render()}).catch(e=>{SY=null;const el=$('#syerr');if(el)el.textContent=String(e)})}
