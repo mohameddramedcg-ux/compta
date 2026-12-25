@@ -470,10 +470,10 @@ function paginate(D){
   }
   /* Numéros de page et sommaire */
   const n=pages.length,tp={};
-  pages.forEach((pg,i)=>{const f=pg.querySelector('.pg-n');if(f)f.textContent=(i+1)+' / '+n;pg.querySelectorAll('[data-toc]').forEach(e=>{if(!tp[e.dataset.toc])tp[e.dataset.toc]=i+1})});
+  pages.forEach((pg,i)=>{const f=pg.querySelector('.pg-n');if(f)f.textContent=(i+1)+' / '+n;pg.querySelectorAll('[data-toc]').forEach(e=>{const k=e.dataset.toc;if(!tp[k]){tp[k]=i+1;if(!pg.id)pg.id='ca-'+k;else{const a=document.createElement('span');a.className='anc';a.id='ca-'+k;e.prepend(a)}}})});
   const T=[['bil','Bilan',[['ba','Bilan actif'],['bp','Bilan passif']]],['crs','Compte de résultat',[['cr','Compte de résultat']]],['det','Détails des comptes',[['bad','Bilan actif détaillé'],['bpd','Bilan passif détaillé'],['crd','Compte de résultat détaillé']]],['ges','Dossier de gestion',[['sig','Soldes intermédiaires de gestion'],['sigd','Soldes intermédiaires de gestion détaillés']]],['ann','Annexe',[['pre','Préambule'],['pm','Principes et méthodes comptables'],['po','Postes du bilan et du compte de résultat'],['oi','Autres informations']]]];
   const toc=M.querySelector('.toc');
-  if(toc)toc.innerHTML=T.filter(x=>tp[x[0]]).map(([id,l,sub])=>`<div class="tc s"><span>${l}</span><span>${tp[id]}</span></div>`+sub.filter(x=>tp[x[0]]).map(([i2,l2])=>`<div class="tc"><span>${l2}</span><span>${tp[i2]}</span></div>`).join('')).join('');
+  if(toc)toc.innerHTML=T.filter(x=>tp[x[0]]).map(([id,l,sub])=>`<a class="tc s" href="#ca-${id}"><span>${l}</span><span>${tp[id]}</span></a>`+sub.filter(x=>tp[x[0]]).map(([i2,l2])=>`<a class="tc" href="#ca-${i2}"><span>${l2}</span><span>${tp[i2]}</span></a>`).join('')).join('');
   const html=pages.map(p=>p.outerHTML).join('');M.remove();return{html,n};
 }
 function cover(){
@@ -527,6 +527,9 @@ const CSS=`
 .ca-doc tr.x-g td{font-weight:600;background:#cfd0ea}
 .ca-doc tbody tr:first-child td{border-top:0}
 .ca-doc .toc{margin:4mm 7mm 0 10mm}
+.ca-doc .anc{position:relative;top:-4mm}
+.ca-doc a.tc{color:inherit;text-decoration:none;cursor:pointer}
+.ca-doc a.tc:hover span:first-child{text-decoration:underline}
 .ca-doc .tc{display:flex;justify-content:space-between;font-size:8.4pt;padding:2.1mm 2.4mm 2.1mm 9mm}
 .ca-doc .tc.s{background:#f2f2f6;border-radius:1mm;font-weight:600;padding-left:2.4mm;margin-top:2mm}
 .ca-doc .dv{position:absolute;top:50mm;left:4mm}
@@ -611,9 +614,9 @@ function preview(){
 function fit(){const pv=document.getElementById('ca-pv'),prev=document.getElementById('ca-prev');if(!pv||!prev)return;const w=pv.clientWidth-26,mm=96/25.4;prev.style.zoom=String(Math.min(1,w/(210*mm)))}
 function exportPdf(){
   if(!html)preview();
-  const P=document.createElement('div');P.id='ca-print';P.className='ca-doc';P.innerHTML=html;document.body.appendChild(P);document.body.classList.add('ca-printing');
+  const prev=document.getElementById('ca-prev');if(prev)prev.innerHTML='';const P=document.createElement('div');P.id='ca-print';P.className='ca-doc';P.innerHTML=html;document.body.appendChild(P);document.body.classList.add('ca-printing');
   const t=document.title,s=S();document.title='Comptes annuels '+s.year+' - '+s.company;
-  const done=()=>{P.remove();document.body.classList.remove('ca-printing');document.title=t;removeEventListener('afterprint',done)};
+  const done=()=>{P.remove();if(prev)prev.innerHTML=html;document.body.classList.remove('ca-printing');document.title=t;removeEventListener('afterprint',done)};
   addEventListener('afterprint',done);
   (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>{window.print();setTimeout(()=>{if(document.body.classList.contains('ca-printing')&&!matchMedia('print').matches)done()},1500)},60));
 }
@@ -632,7 +635,8 @@ function mount(){
     if(t.dataset.ci){ca.inc[t.dataset.ci]=t.checked;changed()}
     else if(t.id==='ca-logo'&&t.files[0]){const f=t.files[0];if(f.size>300*1024){document.getElementById('ca-lerr').textContent='Image trop lourde : 300 Ko au plus.';return}
       const r=new FileReader();r.onload=()=>{ca.logo=String(r.result);api.save();api.render()};r.readAsDataURL(f)}});
-  wrap.addEventListener('click',e=>{const b=e.target.closest('[data-ca]');if(!b)return;const ca=S().ca,a=b.dataset.ca,i=ca.notes.findIndex(x=>x.id===b.dataset.id);
+  wrap.addEventListener('click',e=>{const l=e.target.closest('a.tc');if(l){e.preventDefault();const t=document.getElementById(l.getAttribute('href').slice(1));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
+    const b=e.target.closest('[data-ca]');if(!b)return;const ca=S().ca,a=b.dataset.ca,i=ca.notes.findIndex(x=>x.id===b.dataset.id);
     if(a==='pdf')return exportPdf();
     if(a==='up'&&i>0)[ca.notes[i-1],ca.notes[i]]=[ca.notes[i],ca.notes[i-1]];
     else if(a==='down'&&i>=0&&i<ca.notes.length-1)[ca.notes[i+1],ca.notes[i]]=[ca.notes[i],ca.notes[i+1]];
