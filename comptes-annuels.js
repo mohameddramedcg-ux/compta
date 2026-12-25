@@ -322,7 +322,7 @@ function units(){
   const cBil=[{l:'Postes'},{l:'Brut',w:'18mm',n:1},{l:'Amort. &amp;<br>dépréc.',w:'18mm',n:1},{l:`Net<br>${EY}`,w:'18mm',n:1},{l:`Net<br>${EP}`,w:'18mm',n:1}];
   const cPas=[{l:'Postes'},{l:`${EY}`,w:'20mm',n:1},{l:`${EP}`,w:'20mm',n:1}];
   const cCR=[{l:'Postes'},{l:esc(Y)+dur(F),w:'17mm',n:1},{l:esc(PY)+dur(P0),w:'17mm',n:1},{l:'Variation<br>(€)',w:'16mm',n:1},{l:'Variation<br>(%)',w:'14mm',n:1}];
-  const cSG=[{l:'Postes'},{l:esc(Y)+dur(F),w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:esc(PY)+dur(P0),w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:'Var. (€)',w:'14mm',n:1},{l:'Var. (%)',w:'14mm',n:1}];
+  const cSG=[{l:'Postes'},{l:esc(Y)+dur(F),w:'18mm',n:1},{l:'Rép. (%)',w:'12.5mm',n:1},{l:esc(PY)+dur(P0),w:'18mm',n:1},{l:'Rép. (%)',w:'12.5mm',n:1},{l:'Var. (€)',w:'18mm',n:1},{l:'Var. (%)',w:'12.5mm',n:1}];
   const cls=t=>t==='n'?'':t==='s'?'':t;
   const actif=det=>{const R=[];for(const [k,l,t] of AR){if(t==='h'){R.push(['h',[l,'','','','']]);continue}
     const x=N.b.A[k]||{b:0,a:0},y=Pd.b.A[k]||{b:0,a:0};R.push([cls(t),[l,nf(x.b),nf(x.a),nf(x.b-x.a),hp?nf(y.b-y.a):'']]);
@@ -490,6 +490,8 @@ function paginate(D){
   const T=[['bil','Bilan',[['ba','Bilan actif'],['bp','Bilan passif']]],['crs','Compte de résultat',[['cr','Compte de résultat']]],['det','Détails des comptes',[['bad','Bilan actif détaillé'],['bpd','Bilan passif détaillé'],['crd','Compte de résultat détaillé']]],['ges','Dossier de gestion',[['sig','Soldes intermédiaires de gestion'],['sigd','Soldes intermédiaires de gestion détaillés']]],['ann','Annexe',[['pre','Préambule'],['pm','Principes et méthodes comptables'],['po','Postes du bilan et du compte de résultat'],['oi','Autres informations']]]];
   const toc=M.querySelector('.toc');
   if(toc)toc.innerHTML=T.filter(x=>tp[x[0]]).map(([id,l,sub])=>`<a class="tc s" href="#ca-${id}"><span>${l}</span><span>${tp[id]}</span></a>`+sub.filter(x=>tp[x[0]]).map(([i2,l2])=>`<a class="tc" href="#ca-${i2}"><span>${l2}</span><span>${tp[i2]}</span></a>`).join('')).join('');
+  /* Montant trop large pour sa colonne : réduit la taille du texte plutôt que de déborder */
+  M.querySelectorAll('table.t td.n').forEach(td=>{if(td.scrollWidth<=td.clientWidth+.5)return;for(const z of [92,84,76,68]){td.style.fontSize=z+'%';if(td.scrollWidth<=td.clientWidth+.5)break}});
   const html=pages.map(p=>p.outerHTML).join('');M.remove();return{html,n};
 }
 function cover(){

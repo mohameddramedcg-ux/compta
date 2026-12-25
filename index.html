@@ -127,12 +127,20 @@ const d360d=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*360+(+b.slice(5,7)-+a.slice(5,7
 const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5+1)/30.4375));
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
-const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['exercices','Exercices et balances'],['plan','Paramètres']];
+const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['dossiers','Dossiers'],['exercices','Exercices et balances'],['plan','Paramètres']];
 const PCG=[['101','Capital social'],['106','Réserves'],['120','Résultat de l’exercice (bénéfice)'],['129','Résultat de l’exercice (perte)'],['164','Emprunts bancaires'],['205','Concessions, brevets, logiciels'],['2154','Matériel industriel'],['2182','Matériel de transport'],['2183','Matériel de bureau et informatique'],['2184','Mobilier'],['2805','Amortissements concessions, brevets, logiciels'],['28154','Amortissements matériel industriel'],['28182','Amortissements matériel de transport'],['28183','Amortissements matériel de bureau et informatique'],['28184','Amortissements mobilier'],['401','Fournisseurs'],['404','Fournisseurs d’immobilisations'],['411','Clients'],['421','Personnel, rémunérations dues'],['431','Sécurité sociale'],['44562','TVA déductible sur immobilisations'],['44566','TVA déductible sur biens et services'],['44571','TVA collectée'],['471','Compte d’attente'],['512','Banque'],['530','Caisse'],['601','Achats de matières premières'],['606','Achats non stockés, fournitures'],['613','Locations'],['616','Primes d’assurance'],['622','Honoraires'],['623','Publicité'],['625','Déplacements, missions'],['626','Frais postaux et télécoms'],['627','Services bancaires'],['641','Rémunérations du personnel'],['645','Charges de sécurité sociale'],['661','Charges d’intérêts'],['657','Valeurs comptables des immobilisations incorporelles et corporelles cédées'],['675','Valeurs comptables des éléments d’actif cédés'],['6811','Dotations aux amortissements des immobilisations'],['706','Prestations de services'],['707','Ventes de marchandises'],['757','Produits des cessions d’immobilisations incorporelles et corporelles'],['758','Produits divers de gestion'],['775','Produits des cessions d’éléments d’actif']];
 const JDEF={VT:'Ventes',AC:'Achats',BQ:'Banque',OD:'Opérations diverses',AN:'À-nouveaux',RB:'Reprise de balance'};
 const OPS=[['Facture de vente','VT','706','v'],['Facture d’achat','AC','606','a'],['Dépense payée par banque','BQ','626','d'],['Encaissement client','BQ','','e'],['Règlement fournisseur','BQ','','p']];
 const RULES='URSSAF = 431\nLOYER = 613\nORANGE = 626\nASSURANCE = 616\nFRAIS = 627\nCOMMISSION = 627\nSNCF = 625\nSALAIRE = 421';
-const KEY='compta-v1';
+/* Dossiers : une comptabilité par société, chacune dans sa clé du navigateur et son fichier en ligne */
+const DK='compta-dossiers';
+let DOS=null;try{DOS=JSON.parse(localStorage.getItem(DK)||'null')}catch(e){}
+if(!DOS||!Array.isArray(DOS.list)||!DOS.list.length)DOS={cur:'d1',list:[{id:'d1',name:''}]};
+if(!DOS.list.some(d=>d.id===DOS.cur))DOS.cur=DOS.list[0].id;
+const dKey=id=>id==='d1'?'compta-v1':'compta-v1:'+id,dPath=id=>id==='d1'?'donnees-compta.json':'donnees-compta-'+id+'.json';
+const dosKeep=()=>{try{localStorage.setItem(DK,JSON.stringify(DOS))}catch(e){}};
+const dosCur=()=>DOS.list.find(d=>d.id===DOS.cur);
+let KEY=dKey(DOS.cur);
 
 function sample(){
   let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
@@ -189,6 +197,7 @@ let S=null;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 let fresh=false;if(!S||!Array.isArray(S.entries)){S=sample();fresh=true}
 migrate(S);
 let AM=new Map(S.accounts);
+if(dosCur().name!==S.company&&!fresh){dosCur().name=S.company;dosKeep()}
 
 const lab=a=>AM.get(a)||'';
 const blank=()=>({date:inFY(FY(),today())&&today()>S.lock?today():'',pd:'',j:'VT',ref:'',lib:'',lines:[{a:'',d:'',c:''},{a:'',d:'',c:''}]});
@@ -467,7 +476,7 @@ const CA=window.ComptesAnnuels?window.ComptesAnnuels({S:()=>S,totals,lab:a=>lab(
 function render(){
   const tab=TABS.find(t=>t[0]===location.hash.slice(1))?.[0]||'tableau';
   AM=new Map(S.accounts);
-  root.innerHTML=`<header class="top band"><div><h1>${esc(S.company)}</h1><p>Comptabilité en partie double · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
+  root.innerHTML=`<header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
 <nav class="tabs band" aria-label="Sections">${TABS.map(([h,l])=>`<a href="#${h}"${h===tab?' aria-current="page"':''}>${l}</a>`).join('')}</nav>
 <main class="band">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}</main>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
@@ -711,6 +720,18 @@ function dupPanel(){
   if(!P.length)return '';
   return `<div class="panel"><h3>Comptes en double</h3><p class="note" style="margin-top:0">Des écritures utilisent un compte général alors qu’un compte détaillé existe, par exemple après l’import d’une balance. Reportez les écritures en brouillard sur le compte détaillé ; les écritures validées ne changent pas.</p>${P.map(([a,c])=>`<div style="padding:8px 0;border-top:1px solid var(--ln)"><b class="acc">${esc(a)}</b> ${esc(lab(a))} · ${cnt[a]} ligne${cnt[a]>1?'s':''}<div class="acts" style="margin-top:6px">${c.map(b=>`<button class="sm" data-act="mvAcc" data-a="${esc(a)}" data-b="${esc(b)}">Reporter sur ${esc(b)} ${esc(lab(b))}</button>`).join('')}<button class="sm" data-act="mvKeep" data-a="${esc(a)}">Garder ${esc(a)}</button></div></div>`).join('')}</div>`;
 }
+V.dossiers=()=>{
+  const L=[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')),y=today().slice(0,4);
+  const info=d=>{if(d.id===DOS.cur)return S;try{return JSON.parse(localStorage.getItem(dKey(d.id))||'null')}catch(e){return null}};
+  return `<div class="head"><div><h2>Dossiers</h2><p>${L.length} dossier${L.length>1?'s':''} sur cet appareil. Chaque dossier a ses propres écritures, exercices, immobilisations et plaquette.${SY?' Avec la synchronisation, chaque dossier a son fichier dans le dépôt '+esc(SY.repo)+'.':''}</p></div>${SY?'<button data-act="dosScan">Rechercher les dossiers en ligne</button>':''}</div>
+<div class="cols wide"><div class="panel"><div class="scroll"><table><thead><tr><th>Société</th><th>Exercices</th><th class="n">Écritures</th><th>Dernière modification</th><th></th></tr></thead><tbody>${L.map(d=>{const o=info(d),cur=d.id===DOS.cur;
+    return `<tr><td><b>${esc((cur?S.company:d.name)||'Sans nom')}</b>${cur?' <span class="vt ok">ouvert</span>':''}${o&&o.siren?`<span class="al">SIREN ${esc(o.siren)}</span>`:''}</td><td>${o&&o.fy?esc(fd(o.fy[0].s)+' – '+fd(o.fy[o.fy.length-1].e)):''}</td><td class="n">${o?o.entries.length:''}</td><td>${o&&o.upd?esc(hm(o.upd)):''}</td>
+<td><div class="acts" style="flex-wrap:nowrap">${cur?'':`<button class="sm pri" data-act="dosOpen" data-id="${esc(d.id)}">Ouvrir</button>`}${cur?'':ui.dosDel===d.id?`<button class="sm dg" data-act="dosDelOk" data-id="${esc(d.id)}">Confirmer la suppression</button><button class="sm" data-act="dosDelNo">Annuler</button>`:`<button class="sm" data-act="dosDelAsk" data-id="${esc(d.id)}">Supprimer</button>`}</div></td></tr>`}).join('')}</tbody></table></div>${ui.dosDel?`<p class="err">La suppression efface définitivement les écritures de ce dossier${SY?', sur cet appareil et dans le dépôt en ligne':' dans ce navigateur'}. Ouvrez-le et exportez une sauvegarde avant si besoin (onglet Imports et FEC).</p>`:''}</div>
+<form class="panel" id="dnf"><h3>Nouveau dossier</h3><div class="grid one"><div><label for="dn-n">Raison sociale</label><input id="dn-n" placeholder="Société Exemple SAS"></div>
+<div class="grid"><div><label for="dn-s">Début du premier exercice</label><input type="date" id="dn-s" value="${y}-01-01"></div><div><label for="dn-e">Clôture</label><input type="date" id="dn-e" value="${y}-12-31"></div></div>
+<label class="ck"><input type="checkbox" id="dn-p" checked>Reprendre le plan comptable et les journaux du dossier ouvert</label>
+<button class="pri" type="submit">Créer et ouvrir le dossier</button><p class="err" id="dnerr" role="alert" style="margin:0"></p><p class="note" style="margin:0">Pour reprendre l’historique, importez ensuite la balance N-1 ou un FEC dans le nouveau dossier.</p></div></form></div>`;
+};
 V.plan=()=>{
   const cnt={};for(const e of S.entries)for(const l of e.lines)cnt[l[0]]=(cnt[l[0]]||0)+1;
   const acs=[...S.accounts].sort((x,y)=>x[0]<y[0]?-1:1),ju=new Set(S.entries.map(e=>e.j));
@@ -728,13 +749,16 @@ ${dupPanel()}<div class="panel"><h3>Données</h3><p class="note" style="margin-t
 
 let stT='',pub=0;
 function status(t){if(t)stT=t;const s=$('#st');if(s){s.textContent=stT;s.className='st'+(/^(Données enregistrées|Synchronisé)/.test(stT)?' ok':'')}}
-function save(){clearTimeout(pub);pub=setTimeout(()=>{try{S.upd=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(SY)pushSoon();else status('Données enregistrées dans ce navigateur')}catch(e){status('Échec de l’enregistrement : stockage du navigateur indisponible')}},250)}
+function save(){clearTimeout(pub);pub=setTimeout(()=>{try{S.upd=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(dosCur().name!==S.company){dosCur().name=S.company;dosKeep()}if(SY)pushSoon();else status('Données enregistrées dans ce navigateur')}catch(e){status('Échec de l’enregistrement : stockage du navigateur indisponible')}},250)}
 
 /* Synchronisation entre appareils : les données sont un fichier JSON d'un dépôt GitHub privé (API Contents) */
 const SK='compta-sync',GHA='https://api.github.com';
 let SY=null;try{SY=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
 const sy={busy:false,timer:0,retry:0,conflict:null,first:null,lastPull:0,err:''};
-const syKeep=()=>{if(SY)localStorage.setItem(SK,JSON.stringify(SY))};
+const syStash=()=>{SY.per=SY.per||{};SY.per[DOS.cur]={sha:SY.sha||null,dirty:!!SY.dirty,at:SY.at||null}};
+const syLoad=id=>{const k=(SY.per||{})[id]||{};SY.sha=k.sha||null;SY.dirty=!!k.dirty;SY.at=k.at||null;SY.path=dPath(id)};
+const syKeep=()=>{if(SY){syStash();localStorage.setItem(SK,JSON.stringify(SY))}};
+if(SY){if(!SY.per)SY.per={d1:{sha:SY.sha||null,dirty:!!SY.dirty,at:SY.at||null}};syLoad(DOS.cur)}
 const hm=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR')+' à '+x.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
 function gh(method,path,body,cfg){const c=cfg||SY;return fetch(GHA+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})}
 const b64e=str=>{const b=new TextEncoder().encode(str);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
@@ -754,7 +778,7 @@ async function rPut(sha,cfg){
   return {sha:(await r.json()).content.sha};
 }
 function syState(t,err){sy.err=err?t:'';status(t)}
-function adopt(rem){S=migrate(rem.data);localStorage.setItem(KEY,JSON.stringify(S));SY.sha=rem.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();ui.draft=null;ui.edit=null;ui.fec=null;ui.bank=null;ui.bal=null;render();syState('Synchronisé le '+hm(SY.at))}
+function adopt(rem){S=migrate(rem.data);localStorage.setItem(KEY,JSON.stringify(S));if(dosCur().name!==S.company){dosCur().name=S.company;dosKeep()}SY.sha=rem.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();ui.draft=null;ui.edit=null;ui.fec=null;ui.bank=null;ui.bal=null;render();syState('Synchronisé le '+hm(SY.at))}
 function pushSoon(){if(!SY)return;SY.dirty=true;syKeep();status('Modifications à synchroniser…');clearTimeout(sy.timer);sy.timer=setTimeout(push,2500)}
 async function push(){
   if(!SY||sy.conflict)return;if(sy.busy){clearTimeout(sy.timer);sy.timer=setTimeout(push,1500);return}
@@ -776,7 +800,7 @@ async function pull(force){
   finally{sy.busy=false}
 }
 async function syConnect(repo,token){
-  const cfg={repo,path:'donnees-compta.json',token,sha:null,dirty:false};
+  const cfg={repo,path:dPath(DOS.cur),token,sha:null,dirty:false,per:{}};
   let r;try{r=await gh('GET','/repos/'+repo,null,cfg)}catch(e){throw 'GitHub injoignable : vérifiez la connexion.'}
   if(!r.ok)throw ghErr(r);const j=await r.json();
   if(!j.private)throw 'Ce dépôt est public : vos données comptables seraient visibles de tous. Utilisez un dépôt privé.';
@@ -785,6 +809,50 @@ async function syConnect(repo,token){
   if(rem.missing){syKeep();SY.dirty=true;await push();return 'Synchronisation activée : les données de cet appareil sont enregistrées dans '+repo+'.'}
   syKeep();if(S.sample||!S.entries.length){adopt(rem);return 'Synchronisation activée : les données en ligne ont été chargées sur cet appareil.'}
   sy.first=rem;return '';
+}
+function blankState(name,s,e,base){
+  const o={company:name,siren:'',year:e,fy:[{s,e,closed:false}],accounts:base?base.accounts.map(a=>a.slice()):PCG.map(a=>a.slice()),journals:base?{...base.journals}:{...JDEF},entries:[],assets:[],seq:0,aseq:0,lock:'',rules:base?base.rules:RULES,sample:false,trash:null};
+  return migrate(o);
+}
+function uiReset(){Object.assign(ui,{draft:null,edit:null,fec:null,bank:null,bal:null,fyEdit:null,fyClose:null,del:null,val:null,openA:null,ces:null,affD:null,clr:false,gl:'512',fq:'',fj:'',fm:'',tok:false})}
+async function dosOpen(id,msg){
+  if(id===DOS.cur||!DOS.list.some(d=>d.id===id))return;
+  clearTimeout(pub);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(SY){clearTimeout(sy.timer);if(SY.dirty&&!sy.conflict){status('Envoi des modifications avant de changer de dossier…');await push()}while(sy.busy)await new Promise(r=>setTimeout(r,200));sy.conflict=sy.first=null;syKeep()}
+  DOS.cur=id;dosKeep();KEY=dKey(id);
+  let o=null;try{o=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+  if(!o||!Array.isArray(o.entries)){const y=today().slice(0,4);o=blankState(dosCur().name||'Nouveau dossier',y+'-01-01',y+'-12-31')}
+  S=migrate(o);localStorage.setItem(KEY,JSON.stringify(S));if(dosCur().name!==S.company){dosCur().name=S.company;dosKeep()}
+  if(SY){syLoad(id);syKeep();sy.lastPull=0}
+  uiReset();ui.flash=msg||'Dossier ouvert : '+S.company+'.';render();status(SY?'Synchronisation…':'Données enregistrées dans ce navigateur');if(SY)pull(true);
+}
+function dosNew(){
+  const err=t=>{$('#dnerr').textContent=t},name=$('#dn-n').value.trim(),st=$('#dn-s').value,en=$('#dn-e').value,cp=$('#dn-p').checked;
+  if(!name)return err('Indiquez la raison sociale.');
+  if(DOS.list.some(d=>(d.name||'').toLowerCase()===name.toLowerCase()))return err('Un dossier porte déjà ce nom.');
+  if(!okDate(st)||!okDate(en)||en<st)return err('Dates du premier exercice invalides.');
+  if(mon(st,en)>24)return err('Un exercice ne peut pas dépasser 24 mois.');
+  const id='d'+Date.now().toString(36);const o=blankState(name,st,en,cp?S:null);
+  try{localStorage.setItem(dKey(id),JSON.stringify(o))}catch(e){return err('Stockage du navigateur plein : impossible de créer le dossier.')}
+  DOS.list.push({id,name});dosKeep();ui.dosNew=false;dosOpen(id,'Dossier créé : '+name+'. Premier exercice du '+fd(st)+' au '+fd(en)+'.');
+}
+/* Dossiers présents dans le dépôt mais pas encore sur cet appareil */
+async function dosScan(manual){
+  if(!SY)return;let r;try{r=await gh('GET','/repos/'+SY.repo+'/contents/?t='+Date.now())}catch(e){if(manual){ui.flash='GitHub injoignable : vérifiez la connexion.';render()}return}
+  if(!r.ok){if(manual){ui.flash=ghErr(r);render()}return}
+  const L=await r.json();let n=0;
+  for(const f of Array.isArray(L)?L:[]){const m=/^donnees-compta(?:-(d[a-z0-9]+))?\.json$/.exec(f.name);if(!m)continue;const id=m[1]||'d1';if(DOS.list.some(d=>d.id===id))continue;
+    try{const rem=await rGet({...SY,path:f.name});const o=migrate(rem.data);localStorage.setItem(dKey(id),JSON.stringify(o));DOS.list.push({id,name:o.company});SY.per=SY.per||{};SY.per[id]={sha:rem.sha,dirty:false,at:new Date().toISOString()};n++}catch(e){}}
+  if(n){dosKeep();syKeep()}
+  if(manual||n){ui.flash=n?n+' dossier'+(n>1?'s':'')+' récupéré'+(n>1?'s':'')+' depuis le dépôt.':'Aucun autre dossier dans le dépôt.';render()}
+}
+async function dosDel(id){
+  const d=DOS.list.find(x=>x.id===id);if(!d||id===DOS.cur)return;
+  if(SY){try{const p=dPath(id),g=await gh('GET','/repos/'+SY.repo+'/contents/'+encodeURIComponent(p)+'?t='+Date.now());
+    if(g.ok){const j=await g.json(),r=await gh('DELETE','/repos/'+SY.repo+'/contents/'+encodeURIComponent(p),{message:'Suppression du dossier '+(d.name||id),sha:j.sha});if(!r.ok)throw ghErr(r)}else if(g.status!==404)throw ghErr(g)}
+    catch(e){ui.dosDel=null;ui.flash='Suppression impossible : '+(e instanceof TypeError?'GitHub injoignable.':e);render();return}
+    if(SY.per)delete SY.per[id];syKeep()}
+  localStorage.removeItem(dKey(id));DOS.list=DOS.list.filter(x=>x!==d);dosKeep();ui.dosDel=null;ui.flash='Dossier supprimé : '+(d.name||'sans nom')+'.';render();
 }
 const syCode=()=>'COMPTA-SYNC '+SY.repo+' '+SY.token;
 function syParse(t){t=String(t||'');const tk=t.match(/\b(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b/);if(!tk)return null;
@@ -834,6 +902,8 @@ const ACT={
     if(!Number.isInteger(dur)||dur<1||dur>50)return er(x.acc+' : durée entre 1 et 50 ans.');
     const a={id:++S.aseq,lib,acc:x.acc,date,base:x.base,dur,mode:'L',out:null,rep:{d:k.d,cum:x.cum}};if(x.am)a.am=x.am;else ensureAm(x.acc);S.assets.push(a);
     const r=sched(a).find(r=>r.e>k.d);commit(lib+' repris au registre. Dotation '+(r?perLab(r)+' : '+eur(r.dot):'nulle')+'.')},
+  dosOpen(b){dosOpen(b.dataset.id)},dosScan(){dosScan(true)},
+  dosDelAsk(b){ui.dosDel=b.dataset.id;render()},dosDelNo(){ui.dosDel=null;render()},dosDelOk(b){dosDel(b.dataset.id)},
   dot(){const e=bookDot(S.year);if(e){ui.flash=e;render()}else commit('Dotations aux amortissements '+YL()+' comptabilisées au '+fd(S.year)+' (journal OD).')},
   plan(b){ui.openA=ui.openA===+b.dataset.id?null:+b.dataset.id;render()},
   cesOpen(b){ui.ces=+b.dataset.id;render()},cesNo(){ui.ces=null;render()},
@@ -924,6 +994,7 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='gl'){ui.gl=t.value;render()}
   else if(t.id==='aff-d'){ui.affD=t.value;render()}
   else if(t.id==='yr'){S.year=t.value;ui.draft=null;commit('')}
+  else if(t.id==='dos'){const v=t.value;if(v==='__new'||v==='__list'){ui.dosNew=v==='__new';t.value=DOS.cur;if(location.hash!=='#dossiers')location.hash='dossiers';else render();setTimeout(()=>$('#dn-n')?.focus(),50)}else dosOpen(v)}
   else if(t.id==='a-t')opChange();
   else if(t.dataset.bl){ui.bal.map[t.dataset.bl]=+t.value;render()}
   else if(t.id==='bl-mode'){const m=ui.bal.map;m.mode=t.value;if(t.value==='sdc'){if(m.sd<0)m.sd=2;if(m.sc<0)m.sc=3}else if(t.value==='dc'){if(m.d<0)m.d=2;if(m.c<0)m.c=3}else if(m.s<0)m.s=2;render()}
@@ -942,6 +1013,7 @@ root.addEventListener('change',async e=>{const t=e.target;
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='ef')submitEntry();
   else if(f.id==='afff')submitAff();
+  else if(f.id==='dnf')dosNew();
   else if(f.id==='syf'){const repo=$('#sy-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),tok=$('#sy-t').value.trim();
     if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('#syerr').textContent='Indiquez le dépôt sous la forme compte/nom.';return}if(!tok){$('#syerr').textContent='Collez le jeton d’accès.';return}
     $('#syerr').textContent='Connexion…';syConnect(repo,tok).then(m=>{ui.flash=m;render()}).catch(e=>{SY=null;const el=$('#syerr');if(el)el.textContent=String(e)})}
@@ -957,6 +1029,6 @@ root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
 addEventListener('hashchange',()=>{ui.tok=false;ui.del=null;ui.clr=false;ui.val=null;ui.flash='';render();scrollTo(0,0)});
 
 render();status(localStorage.getItem(KEY)?'Données enregistrées dans ce navigateur':'Données d’exemple : vos saisies seront enregistrées dans ce navigateur');
-if(SY)pull(true);
+if(SY)pull(true).then(()=>setTimeout(()=>dosScan(),1500));
 }
 </script></body></html>
