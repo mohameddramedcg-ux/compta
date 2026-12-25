@@ -498,6 +498,7 @@ ${ca.prep.name||ca.prep.lines?`<div class="cv-p"><div class="cv-pn">${esc(ca.pre
 const CSS=`
 .ca-doc{font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#1c1c1e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ca-doc *{box-sizing:border-box}
+.ca-doc.ca-pdfr *{font-variant-numeric:normal!important;font-feature-settings:normal!important}
 .ca-doc h2,.ca-doc h3,.ca-doc h4{font-family:inherit;letter-spacing:0;line-height:1.25;text-wrap:wrap;color:#1c1c1e}
 .ca-doc table.t th,.ca-doc table.t td{border:0;white-space:normal;color:#1c1c1e;font-size:inherit;overflow-wrap:anywhere}
 .ca-doc table.t th{color:#3a3a3c;overflow-wrap:normal;hyphens:auto}
@@ -593,7 +594,7 @@ function editor(){
 <div><label for="ca-h3-${esc(n.id)}">Sous-titre</label><input id="ca-h3-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="h3" value="${esc(n.h3||'')}"></div>
 <div><label for="ca-b-${esc(n.id)}">${n.kind==='durees'?'Tableau des durées (« Type | durée », « # » pour un groupe)':'Texte'}</label><textarea id="ca-b-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="body" rows="${Math.min(14,Math.max(4,String(n.body||'').split('\n').length+1))}">${esc(n.body||'')}</textarea></div>
 <div class="acts"><button type="button" class="sm" data-ca="up" data-id="${esc(n.id)}"${i?'':' disabled'} aria-label="Monter la note">Monter</button><button type="button" class="sm" data-ca="down" data-id="${esc(n.id)}"${i<ca.notes.length-1?'':' disabled'} aria-label="Descendre la note">Descendre</button><button type="button" class="sm dg" data-ca="del" data-id="${esc(n.id)}">Supprimer</button></div></div>`).join('');
-  return `<div class="head"><div><h2>Comptes annuels ${esc(cur().label)}</h2><p>Bilan, compte de résultat, détail des comptes, soldes intermédiaires de gestion et annexe, mis en page en A4, comparés à l’exercice précédent${prv()?' ('+esc(prv().label)+')':''}. Modifiez les textes à gauche : l’aperçu se met à jour, puis exportez en PDF.</p></div><button class="pri" data-ca="pdf">Exporter en PDF</button></div>
+  return `<div class="head"><div><h2>Comptes annuels ${esc(cur().label)}</h2><p>Bilan, compte de résultat, détail des comptes, soldes intermédiaires de gestion et annexe, mis en page en A4, comparés à l’exercice précédent${prv()?' ('+esc(prv().label)+')':''}. Modifiez les textes à gauche : l’aperçu se met à jour, puis exportez en PDF.</p></div><div class="acts" style="justify-content:flex-end"><button class="pri" data-ca="${pdfFile?'dlpdf':'mkpdf'}" id="ca-mk">${pdfFile?'Télécharger le PDF':'Créer le PDF'}</button><button data-ca="pdf" title="Passe par la fenêtre d’impression du navigateur">Imprimer</button></div></div>
 <div class="ca-wrap"><div class="ca-ed">
 <div class="panel"><h3>Société</h3><div class="grid one"><p class="note" style="margin:0">${esc(s.company)}${s.siren?' · SIREN '+esc(s.siren):''}. La raison sociale et le SIREN se modifient dans Paramètres.</p>
 ${fld('ca-adr','Adresse','adr','12 rue des Lilas\n69007 Lyon',true)}<div class="grid">${fld('ca-fo','Forme juridique','forme','SARL')}${fld('ca-tva','N° de TVA','tva','FR00123456789')}</div>
@@ -617,7 +618,7 @@ function comments(slots){
 let html='';
 function preview(){
   const prev=document.getElementById('ca-prev');if(!prev)return;
-  const D=units(),P=paginate(D);html=P.html;prev.innerHTML=html.replace(/ id="ca-/g,' id="pv-ca-');
+  const D=units(),P=paginate(D);if(P.html!==html&&!pdfBusy){pdfFile=null;mkBtn('Créer le PDF','')}html=P.html;prev.innerHTML=html.replace(/ id="ca-/g,' id="pv-ca-');
   let pr=document.getElementById('ca-print');if(!pr){pr=document.createElement('div');pr.id='ca-print';pr.className='ca-doc';document.body.appendChild(pr)}pr.innerHTML=html;document.body.classList.add('ca-on');
   const ua=navigator.userAgent;if(/iP(hone|ad|od)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||/^((?!chrome|chromium|crios|edg|android|fxios|firefox).)*safari/i.test(ua))document.body.classList.add('ca-webkit');
   const np=document.getElementById('ca-np');if(np)np.textContent=P.n+' pages';
@@ -630,6 +631,42 @@ function exportPdf(){
   const t=document.title,s=S();document.title='Comptes annuels '+cur().label.replace('/','-')+' - '+s.company;
   const done=()=>{document.title=t;removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(done,60000);
   window.print();
+}
+/* PDF fabriqué dans le navigateur : chaque page est dessinée (html2canvas) puis assemblée (jsPDF), sans passer par l'impression */
+let pdfFile=null,pdfBusy=false;
+const loadJs=src=>new Promise((ok,ko)=>{const o=document.querySelector('script[data-v="'+src+'"]');if(o){if(o.dataset.ok)return ok();o.addEventListener('load',ok);o.addEventListener('error',()=>ko(src));return}
+  const sc=document.createElement('script');sc.src=src;sc.dataset.v=src;sc.onload=()=>{sc.dataset.ok=1;ok()};sc.onerror=()=>{sc.remove();ko(src)};document.head.appendChild(sc)});
+function pdfName(){return ('Comptes annuels '+cur().label+' - '+S().company).replace(/[\/:*?"<>|]+/g,'-')+'.pdf'}
+function mkBtn(label,state){const b=document.getElementById('ca-mk');if(!b)return;b.textContent=label;b.disabled=state==='busy';b.dataset.ca=state==='ready'?'dlpdf':'mkpdf'}
+async function makePdf(){
+  if(pdfBusy)return;pdfBusy=true;const np=document.getElementById('ca-np'),say=t=>{if(np)np.textContent=t};
+  mkBtn('Création du PDF…','busy');let box=null;
+  try{
+    if(!html)preview();
+    say('Chargement…');await loadJs('vendor/html2canvas.min.js');await loadJs('vendor/jspdf.umd.min.js');
+    if(document.fonts)await document.fonts.ready;
+    box=document.createElement('div');box.className='ca-doc ca-pdfr';box.style.cssText='position:absolute;left:-30000px;top:0;width:210mm';box.innerHTML=html.replace(/\u202f/g,'\u00a0');document.body.appendChild(box);
+    box.querySelectorAll('td.n,th.n').forEach(td=>{const t=td.textContent;if(/^[-\d\s\u00a0,%]+$/.test(t)&&/\s|\u00a0/.test(t))td.innerHTML=t.split(/[\s\u00a0]+/).map(g=>'<span>'+g+'</span>').join('<span style="display:inline-block;width:.28em"></span>')});
+    const pages=[...box.querySelectorAll('.pg')],pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+    for(let i=0;i<pages.length;i++){
+      say('Création du PDF : page '+(i+1)+' sur '+pages.length);mkBtn('Page '+(i+1)+' / '+pages.length+'…','busy');
+      const pg=pages[i],c=await window.html2canvas(pg,{scale:2.5,backgroundColor:'#ffffff',logging:false,useCORS:true,windowWidth:1200});
+      if(i)pdf.addPage('a4','portrait');pdf.addImage(c.toDataURL('image/jpeg',0.86),'JPEG',0,0,210,297,undefined,'FAST');c.width=c.height=0;
+      const pr=pg.getBoundingClientRect(),k=210/pr.width;
+      pg.querySelectorAll('a.tc').forEach(a=>{const r=a.getBoundingClientRect(),n=+a.lastElementChild.textContent;if(n)pdf.link((r.left-pr.left)*k,(r.top-pr.top)*k,r.width*k,r.height*k,{pageNumber:n})});
+      await new Promise(r=>setTimeout(r,0));
+    }
+    pdf.setProperties({title:pdfName().replace(/\.pdf$/,''),subject:'Comptes annuels',creator:'Logiciel comptable'});
+    pdfFile=new File([pdf.output('blob')],pdfName(),{type:'application/pdf'});
+    say(pages.length+' pages · PDF prêt ('+Math.max(1,Math.round(pdfFile.size/1024/1024*10)/10).toString().replace('.',',')+' Mo)');mkBtn('Télécharger le PDF','ready');
+  }catch(e){say('Échec de la création du PDF : '+(e&&e.message||e)+'. Utilisez Imprimer.');mkBtn('Créer le PDF','')}
+  finally{box?.remove();pdfBusy=false}
+}
+async function dlPdf(){
+  if(!pdfFile)return makePdf();
+  const mobile=/iP(hone|ad|od)|Android/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  if(mobile&&navigator.canShare&&navigator.canShare({files:[pdfFile]})){try{await navigator.share({files:[pdfFile],title:pdfFile.name});return}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(pdfFile),a=document.createElement('a');a.href=u;a.download=pdfFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
 function unmount(){document.getElementById('ca-print')?.remove();document.body.classList.remove('ca-on')}
 function changed(){clearTimeout(timer);timer=setTimeout(()=>{preview();api.save()},350)}
@@ -652,6 +689,8 @@ function mount(){
   wrap.addEventListener('click',e=>{const l=e.target.closest('a.tc');if(l){e.preventDefault();const t=document.getElementById('pv-'+l.getAttribute('href').slice(1));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
     const b=e.target.closest('[data-ca]');if(!b)return;const ca=S().ca,a=b.dataset.ca,i=ca.notes.findIndex(x=>x.id===b.dataset.id);
     if(a==='pdf')return exportPdf();
+    if(a==='mkpdf')return makePdf();
+    if(a==='dlpdf')return dlPdf();
     if(a==='up'&&i>0)[ca.notes[i-1],ca.notes[i]]=[ca.notes[i],ca.notes[i-1]];
     else if(a==='down'&&i>=0&&i<ca.notes.length-1)[ca.notes[i+1],ca.notes[i]]=[ca.notes[i],ca.notes[i+1]];
     else if(a==='del'&&i>=0)ca.notes.splice(i,1);

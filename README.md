@@ -22,6 +22,10 @@ Par défaut, les données restent dans le navigateur. Pour les retrouver sur plu
 
 Les données sont enregistrées dans le navigateur de chaque utilisateur (localStorage). Chacun a sa propre comptabilité, et rien n'est envoyé à un serveur. Pensez à exporter régulièrement une sauvegarde.
 
+## Bibliothèques
+
+La création du PDF des comptes annuels utilise html2canvas et jsPDF (licence MIT), copiées dans `vendor/` et chargées seulement à la demande.
+
 ## Limites
 
 Outil de tenue simplifiée, non certifié. Il ne gère pas les comptes auxiliaires, le lettrage, les devises, les stocks ni les provisions. Faites valider vos comptes annuels et votre FEC par un professionnel, par exemple avec l'outil Test Compta Demat de la DGFiP.
