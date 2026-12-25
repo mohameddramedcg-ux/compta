@@ -96,6 +96,7 @@ button.dg{color:#ffc0b2;border-color:#8a3a3a}
 .lines td{padding:5px 4px;border:0}
 .lines input{min-height:40px}
 .al{display:block;font-size:13px;color:var(--mu);margin-top:2px;min-height:1.2em}
+.newacc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}.newacc input{flex:1 1 11em;min-height:34px;font-size:14px}
 .flash{background:#123b4f;border:1px solid var(--tl);padding:10px 14px;border-radius:8px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .err{color:#ffc0b2;min-height:1.5em;margin:10px 0}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
@@ -543,7 +544,13 @@ function chart(){
 }
 
 const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(k)} · ${esc(v)}</option>`).join('');
-const linesHTML=d=>d.lines.map((l,i)=>`<tr><td style="min-width:8.5em"><input list="acs" aria-label="Compte, ligne ${i+1}" data-li="${i}" data-k="a" value="${esc(l.a)}" placeholder="512"><span class="al" id="al${i}">${esc(lab(l.a.trim()))}</span></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Débit, ligne ${i+1}" data-li="${i}" data-k="d" value="${esc(l.d)}"></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Crédit, ligne ${i+1}" data-li="${i}" data-k="c" value="${esc(l.c)}"></td><td><button type="button" class="sm" data-act="delLine" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join('');
+/* Sous le numéro de compte : son intitulé, ou de quoi le créer s'il n'existe pas */
+function accParent(a){for(let k=a.length-1;k>=2;k--){const p=a.slice(0,k),l=AM.get(p)||PL.get(p);if(l)return p+' '+l}return ''}
+function accHint(l,i){const a=(l&&l.a||'').trim();if(!a)return '';if(AM.has(a))return esc(lab(a));
+  if(!/^[1-8]\d{2,7}$/.test(a))return '<span class="bad">Numéro de 3 à 8 chiffres, commençant par 1 à 8</span>';
+  const par=accParent(a),v=l.nl!=null?l.nl:(PL.get(a)||par.replace(/^\d+ /,''));
+  return `<span class="bad">Compte absent du plan</span><span class="newacc"><input data-nal="${i}" value="${esc(v)}" placeholder="Intitulé du compte ${esc(a)}" aria-label="Intitulé du nouveau compte ${esc(a)}"${par?` title="Rattaché à ${esc(par)}"`:''}><button type="button" class="sm pri" data-act="accNew" data-li="${i}">Créer le compte</button></span>${par?`<span class="mu" style="display:block">dans ${esc(par)}</span>`:''}`}
+const linesHTML=d=>d.lines.map((l,i)=>`<tr><td style="min-width:8.5em"><input list="acs" aria-label="Compte, ligne ${i+1}" data-li="${i}" data-k="a" value="${esc(l.a)}" placeholder="512"><span class="al" id="al${i}">${accHint(l,i)}</span></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Débit, ligne ${i+1}" data-li="${i}" data-k="d" value="${esc(l.d)}"></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Crédit, ligne ${i+1}" data-li="${i}" data-k="c" value="${esc(l.c)}"></td><td><button type="button" class="sm" data-act="delLine" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join('');
 /* Écran partagé : saisie à gauche, justificatif à droite, dès qu'une facture est ouverte ou qu'un justificatif est joint */
 const splitOn=()=>!!(FX&&(ui.inv||(ui.draft&&(ui.draft.pj||[]).length)));
 const formHTML=d=>`<form class="panel" id="ef" novalidate>
@@ -1007,7 +1014,7 @@ function invChk(){
   add(d.ref.trim()?'ok':'warn',d.ref.trim()?'N° de facture : '+d.ref.trim():'N° de facture non lu : saisissez-le','e-ref');
   const li=d.lines.findIndex(l=>achat?/^[62]/.test(l.a.trim())||(!l.a.trim()&&toC(l.d)):(/^7/.test(l.a.trim())||(!l.a.trim()&&toC(l.c)))),la=li>=0?d.lines[li].a.trim():'';
   if(li<0||!la)add('no',(achat?'Compte de charge':'Compte de produit')+' à choisir'+(achat?' : il sera mémorisé pour ce fournisseur':''),'li'+(li<0?0:li));
-  else if(!AM.has(la))add('no','Compte '+la+' absent du plan : créez-le dans Paramètres ou choisissez-en un autre','li'+li);
+  else if(!AM.has(la))add('no','Compte '+la+' absent du plan : indiquez son intitulé sous le numéro puis « Créer le compte »','li'+li);
   else if(k.src==='contenu'&&la===k.acc)add('warn','Compte '+la+' '+lab(la)+' deviné d’après la facture : vérifiez-le (il sera mémorisé)','li'+li);
   else add('ok','Compte : '+la+' '+lab(la)+(k.src==='mémoire'&&la===k.acc?' (mémorisé pour ce tiers)':''));
   let D=0,C=0;for(const l of d.lines){D+=toC(l.d);C+=toC(l.c)}
@@ -1112,6 +1119,10 @@ const ACT={
   dosDelAsk(b){ui.dosDel=b.dataset.id;render()},dosDelNo(){ui.dosDel=null;render()},dosDelOk(b){dosDel(b.dataset.id)},
   invType(b){if(!ui.inv)return;ui.inv.type=b.dataset.t;invQKeep();invApply();render()},
   invDrop(){const k=ui.inv;if(!k)return;ui.invQL=invQ().filter(x=>x!==k);invQKeep();ui.inv=null;ui.draft=blank();invNext();render();pjForget(k.meta)},
+  accNew(b){const i=+b.dataset.li,l=ui.draft&&ui.draft.lines[i];if(!l)return;const a=l.a.trim(),inp=document.querySelector(`[data-nal="${i}"]`),nm=((inp?inp.value:l.nl)||'').trim(),er=t=>{$('#err').textContent=t;inp&&inp.focus()};
+    if(!/^[1-8]\d{2,7}$/.test(a))return er('Numéro de compte de 3 à 8 chiffres, commençant par 1 à 8.');if(AM.has(a)){render();return}if(!nm)return er('Indiquez l’intitulé du compte '+a+' avant de le créer.');
+    S.accounts.push([a,nm]);S.accounts.sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);l.nl=null;commit('Compte '+a+' « '+nm+' » créé et ajouté au plan comptable.');
+    const n=document.querySelector(`#lb input[data-li="${i}"][data-k="${toC(l.d)||!toC(l.c)?'d':'c'}"]`);if(n)n.focus()},
   invPrev(){const Q=invQ(),i=Q.indexOf(ui.inv),k=[...Q.slice(0,i)].reverse().concat([...Q.slice(i+1)].reverse()).find(x=>x.st==='prête');if(k){invOpen(k);render()}},
   pvZ(b){const d=+b.dataset.d;ui.pvZ=d?Math.max(50,Math.min(300,(ui.pvZ||100)+d)):100;const n=ui.pvNode,l=$('#pvzl');if(n&&$('#invpv')?.contains(n)){n.style.width=ui.pvZ+'%';if(l)l.textContent=ui.pvZ+' %'}else render()},
   pvI(b){ui.pvI=Math.max(0,(ui.pvI||0)+ +b.dataset.d);render()},
@@ -1175,7 +1186,7 @@ function submitEntry(){
   if(!d.lib.trim())return err('Indiquez un libellé.');
   const L=[];
   for(const l of d.lines){const a=l.a.trim(),dd=toC(l.d),cc=toC(l.c);if(!a&&!dd&&!cc)continue;
-    if(!AM.has(a))return err(`Compte « ${a||'vide'} » inconnu : ajoutez-le dans Paramètres.`);
+    if(!AM.has(a))return err(a?`Compte « ${a} » absent du plan : indiquez son intitulé sous le numéro puis « Créer le compte ».`:'Compte manquant sur une ligne.');
     if(dd<0||cc<0)return err('Les montants doivent être positifs.');
     if(dd&&cc)return err(`Ligne ${a} : saisissez un débit ou un crédit, pas les deux.`);
     if(!dd&&!cc)return err(`Ligne ${a} : montant manquant.`);L.push([a,dd,cc])}
@@ -1209,13 +1220,14 @@ function submitAsset(){
 }
 
 root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b,e)});
-root.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn[for]')){e.preventDefault();$('#'+e.target.htmlFor)?.click()}else if(e.key==='Escape'&&ui.pjv){ui.pjv=null;render()}});
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.nal!=null){e.preventDefault();ACT.accNew({dataset:{li:e.target.dataset.nal}});return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn[for]')){e.preventDefault();$('#'+e.target.htmlFor)?.click()}else if(e.key==='Escape'&&ui.pjv){ui.pjv=null;render()}});
 root.addEventListener('dragover',e=>{const z=e.target.closest('#invz');if(z){e.preventDefault();z.classList.add('drag')}});
 root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
 root.addEventListener('drop',e=>{const z=e.target.closest('#invz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)invFiles(f)});
 root.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.f){ui.draft[t.dataset.f]=t.value;if(t.dataset.f==='date'&&ui.inv)ui.inv.dateSet=true;invChkUI()}
-  else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){const s=$('#al'+t.dataset.li);if(s)s.textContent=lab(t.value.trim())}totalsUI();invChkUI()}
+  else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){l.nl=null;const s=$('#al'+t.dataset.li);if(s)s.innerHTML=accHint(l,+t.dataset.li)}totalsUI();invChkUI()}
+  else if(t.dataset.nal!=null){const l=ui.draft&&ui.draft.lines[+t.dataset.nal];if(l)l.nl=t.value}
   else if(t.id==='fq'){ui.fq=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
 root.addEventListener('change',async e=>{const t=e.target;
