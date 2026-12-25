@@ -578,6 +578,7 @@ const CSS=`
   body.ca-on #ca-print{display:block!important}
   #ca-print .pg{break-after:page;page-break-after:always;margin:0;box-shadow:none}
   #ca-print .pg:last-child{break-after:auto;page-break-after:auto}
+  body.ca-webkit #ca-print .pg{zoom:.86;margin:0 auto}
 }`;
 if(!document.getElementById('ca-css')){const st=document.createElement('style');st.id='ca-css';st.textContent=CSS;document.head.appendChild(st)}
 
@@ -618,6 +619,7 @@ function preview(){
   const prev=document.getElementById('ca-prev');if(!prev)return;
   const D=units(),P=paginate(D);html=P.html;prev.innerHTML=html.replace(/ id="ca-/g,' id="pv-ca-');
   let pr=document.getElementById('ca-print');if(!pr){pr=document.createElement('div');pr.id='ca-print';pr.className='ca-doc';document.body.appendChild(pr)}pr.innerHTML=html;document.body.classList.add('ca-on');
+  const ua=navigator.userAgent;if(/iP(hone|ad|od)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||/^((?!chrome|chromium|crios|edg|android|fxios|firefox).)*safari/i.test(ua))document.body.classList.add('ca-webkit');
   const np=document.getElementById('ca-np');if(np)np.textContent=P.n+' pages';
   comments(D.slots);fit();
   return D;
