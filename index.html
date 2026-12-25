@@ -444,7 +444,7 @@ function render(){
 <main class="band">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}</main>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
-  status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();if(tab==='comptes')CA?.mount();
+  status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();if(tab==='comptes')CA?.mount();else CA?.unmount();
 }
 
 const V={};

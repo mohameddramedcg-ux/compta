@@ -195,10 +195,12 @@ const NOTES=()=>[
 {id:'n6',sec:'pm',h2:'Liste des méthodes',h3:'Disponibilités',body:'Les liquidités disponibles en banque ou en caisse sont évaluées à leur valeur nominale.'},
 {id:'n7',sec:'oi',h2:'Engagements',h3:'Engagements financiers donnés et reçus',body:'Néant.'}];
 const SECS={pre:'Préambule',pm:'Principes et méthodes comptables',oi:'Autres informations'};
+const ANNT=[['immo','Mouvements des immobilisations'],['amort','Amortissements'],['dep','Dépréciations'],['ech','État des échéances des créances'],['cca','Charges constatées d’avance'],['capi','Variation du capital'],['cpro','Variation des capitaux propres'],['prov','Provisions'],['det','Précisions sur les dettes'],['pca','Produits constatés d’avance'],['vca','Ventilation du chiffre d’affaires'],['cap','Charges à payer et produits à recevoir'],['cac','Honoraires des commissaires aux comptes'],['exc','Produits et charges exceptionnels']];
+const onT=(ca,k)=>(ca.annT||{})[k]??(k!=='cac');
 function ensure(s){
   const c=s.ca=s.ca||{};
   for(const [k,v] of Object.entries({adr:'',forme:'SARL',tva:'',parts:'',nominal:'',export:'',logo:'',cm:{}}))if(c[k]==null)c[k]=v;
-  c.prep=c.prep||{name:'',lines:''};c.inc=c.inc||{bilan:true,cr:true,det:true,sig:true,ann:true};
+  c.prep=c.prep||{name:'',lines:''};c.annT=c.annT||{};c.inc=c.inc||{bilan:true,cr:true,det:true,sig:true,ann:true};
   if(!Array.isArray(c.notes))c.notes=NOTES();
   return c;
 }
@@ -352,20 +354,23 @@ function units(){
     const ph={fin:EY,debut:fdt(F.s),duree:String(F.months),societe:s.company,siren:s.siren,
       exercice_precedent:hp?`L’exercice précédent avait une durée de **${P0.months}** mois recouvrant la période du **${fdt(P0.s)}** au **${EP}**.`:'Il s’agit du premier exercice présenté dans ce logiciel.',
       total_bilan:eurc(N.bc.A.T3.b-N.bc.A.T3.a),resultat:eurc(N.cc.V.R),nature_resultat:N.cc.V.R>=0?'un bénéfice':'une perte'};
-    const notes=sec=>{let h2='';for(const n of ca.notes.filter(x=>x.sec===sec)){
+    const notes=sec=>{let h2='';for(const n of ca.notes.filter(x=>x.sec===sec&&!x.off)){
       if(n.h2&&n.h2!==h2){H(n.h2,2);h2=n.h2}if(n.h3)H(n.h3,3);
       if(n.kind==='durees'){const cD=[{l:'Type d’immobilisation'},{l:'Durée d’amortissement',w:'34mm'}];
         T(cD,String(n.body||'').split('\n').filter(l=>l.trim()).map(l=>l.trim().startsWith('#')?['h2r',[esc(l.replace(/^\s*#\s*/,'')),'']]:['',l.split('|').map(x=>esc(x.trim())).concat(['']).slice(0,2)]))}
       else md(String(n.body||'').replace(/\{(\w+)\}/g,(m,k)=>k in ph?ph[k]:m)).forEach(h=>U.push({k:'html',html:h}))}};
-    if(ca.notes.some(n=>n.sec==='pre')){title('Préambule','pre');notes('pre');brk()}
-    if(ca.notes.some(n=>n.sec==='pm')){title('Principes et méthodes comptables','pm');notes('pm');brk()}
-    title('Postes du bilan et du compte de résultat','po');annexTables(N,T,H,foot,cm,Y);
-    if(ca.notes.some(n=>n.sec==='oi')){brk();title('Autres informations','oi');notes('oi')}
+    if(ca.notes.some(n=>n.sec==='pre'&&!n.off)){title('Préambule','pre');notes('pre');brk()}
+    if(ca.notes.some(n=>n.sec==='pm'&&!n.off)){title('Principes et méthodes comptables','pm');notes('pm');brk()}
+    if(ANNT.some(([k])=>onT(ca,k))){title('Postes du bilan et du compte de résultat','po');annexTables(N,T,H,foot,cm,Y)}
+    if(ca.notes.some(n=>n.sec==='oi'&&!n.off)){brk();title('Autres informations','oi');notes('oi')}
   }
   return{U,slots,N,Pd};
 }
 
 function annexTables(N,T,H,foot,cm,Y){
+  let K='';const on=k=>onT(S().ca,k),H0=H,T0=T,F0=foot,C0=cm;
+  H=(t,l)=>{if(l!==2&&on(K))H0(t,l)};T=(c,r)=>{if(on(K))T0(c,r)};foot=h=>{if(on(K))F0(h)};cm=(k,l)=>on(K)?C0(k,l):'';
+  const G2=(t,ks)=>{if(ks.some(on))H0(t,2)};
   const s=S(),ca=s.ca,an=N.an,mv=N.mv,r=c=>Math.round((c||0)/100);
   const acc=(map,f)=>{let d=0,c=0;for(const [a,v] of map)if(f(a)){d+=v.d;c+=v.c}return{d,c}};
   const keyOf=a=>{const k=classify(a,1);return k&&k.s==='A'?k.k:null};
@@ -373,24 +378,24 @@ function annexTables(N,T,H,foot,cm,Y){
     ['Immobilisations corporelles',[['Terrains','te'],['Constructions','co'],['Installations techniques, matériel et outillage','it'],['Autres immobilisations corporelles','aic'],['Immo. en cours, avances et acomptes','icc']]],
     ['Immobilisations financières',[['Participations','pa'],['Créances rattachées à des participations','crp'],['Titres immobilisés de l’activité de portefeuille','tiap'],['Autres titres immobilisés','ati'],['Prêts','pr'],['Autres immobilisations financières','aif']]]];
   const FN=(b,c)=>`(A) Solde des comptes au dernier jour de l’exercice précédent<br>(B) Valeurs inscrites au ${b} des comptes sur l’exercice<br>(C) Valeurs inscrites au ${c} des comptes sur l’exercice<br>(D) Solde des comptes à la date de clôture de l’exercice`;
-  H('Informations relatives à l’actif',2);H('Mouvements des postes d’immobilisations',3);
+  G2('Informations relatives à l’actif',['immo','amort','dep','ech','cca']);K='immo';H('Mouvements des postes d’immobilisations',3);
   {const cols=[{l:'Rubriques'},{l:'Brut à l’ouverture de l’exercice (A)',w:'27mm',n:1},{l:'Augmentations (B)',w:'27mm',n:1},{l:'Diminutions (C)',w:'27mm',n:1},{l:'Brut à la clôture de l’exercice (D)',w:'27mm',n:1}],R=[],t=[0,0,0,0];
     for(const [g,rows] of G){R.push(['h2r',[g,'','','','']]);for(const [l,k] of rows){const f=a=>/^2[^89]/.test(a)&&keyOf(a)===k,A0=acc(an,f),M=acc(mv,f),A=r(A0.d-A0.c),C=r(M.c),D=N.b.A[k]?.b||0,B=D-A+C;t[0]+=A;t[1]+=B;t[2]+=C;t[3]+=D;R.push(['',[l,nf(A),nf(B),nf(C),nf(D)]])}}
     R.push(['g',['TOTAL',...t.map(nf)]]);T(cols,R);foot(FN('débit','crédit'))}
-  H('Amortissements',3);
+  K='amort';H('Amortissements',3);
   {const cols=[{l:'Amortissements'},{l:'Durée',w:'15mm'},{l:'Mode',w:'17mm'},{l:'À l’ouverture (A)',w:'18mm',n:1},{l:'Dotations (B)',w:'18mm',n:1},{l:'Reprises (C)',w:'18mm',n:1},{l:'À la clôture (D)',w:'18mm',n:1}],R=[],t=[0,0,0,0];
     for(const [g,rows] of G){R.push(['h2r',[g,'','','','','','']]);for(const [l,k] of rows){const f=a=>a.startsWith('28')&&keyOf('2'+a.slice(2))===k,A0=acc(an,f),M=acc(mv,f),A=r(A0.c-A0.d),C=r(M.d),D=N.b.A[k]?.a||0,B=D-A+C;
       const as=(s.assets||[]).filter(x=>keyOf(x.acc)===k),du=[...new Set(as.map(x=>x.dur+' ans'))].join(', '),mo=[...new Set(as.map(x=>x.mode==='D'?'Dégressif':'Linéaire'))].join(', ');
       t[0]+=A;t[1]+=B;t[2]+=C;t[3]+=D;R.push(['',[l,esc(du),esc(mo),nf(A),nf(B),nf(C),nf(D)]])}}
     R.push(['g',['TOTAL','','',...t.map(nf)]]);T(cols,R);foot(FN('crédit','débit'))}
-  {const cols=[{l:'Dépréciations'},{l:'À l’ouverture (A)',w:'27mm',n:1},{l:'Augmentations (B)',w:'27mm',n:1},{l:'Diminutions (C)',w:'27mm',n:1},{l:'À la clôture (D)',w:'27mm',n:1}],R=[],t=[0,0,0,0];
+  K='dep';{const cols=[{l:'Dépréciations'},{l:'À l’ouverture (A)',w:'27mm',n:1},{l:'Augmentations (B)',w:'27mm',n:1},{l:'Diminutions (C)',w:'27mm',n:1},{l:'À la clôture (D)',w:'27mm',n:1}],R=[],t=[0,0,0,0];
     const DG=[...G,['Stocks et en-cours',[['Matières premières','mp'],['En-cours de production (biens et services)','ec'],['Produits finis','pf'],['Marchandises','ma']]],['Créances',[['Créances clients et comptes rattachés','cl'],['Autres créances','ac']]]];
     for(const [g,rows] of DG){R.push(['h2r',[g,'','','','']]);for(const [l,k] of rows){const f=a=>{if(a.startsWith('29'))return keyOf('2'+a.slice(2))===k;if(a.startsWith('39'))return keyOf('3'+a.slice(2))===k;if(a.startsWith('49'))return(a.startsWith('491')?'cl':'ac')===k;return false};
       const A0=acc(an,f),M=acc(mv,f),A=r(A0.c-A0.d),B=r(M.c),C=r(M.d),D=A+B-C;t[0]+=A;t[1]+=B;t[2]+=C;t[3]+=D;R.push(['',[l,nf(A),nf(B),nf(C),nf(D)]])}}
     R.push(['g',['TOTAL',...t.map(nf)]]);T(cols,R)}
   /* Échéances des créances */
   const bal=N.bal,deb=f=>{let t=0;for(const [a,v] of bal)if(f(a,v))t+=v;return t};
-  H('État des échéances à la clôture de l’exercice',3);
+  K='ech';H('État des échéances à la clôture de l’exercice',3);
   {const cols=[{l:'Rubriques'},{l:'Montant brut',w:'27mm',n:1},{l:'1 an au plus',w:'27mm',n:1},{l:'1 à 5 ans',w:'27mm',n:1},{l:'Plus de 5 ans',w:'27mm',n:1}],used=new Set(),R=[];let tot=0;
     const rowsE=[['Créances rattachées à des participations',a=>/^26[78]/.test(a)],['Prêts',a=>a.startsWith('274')],['Autres immo. financières',a=>/^27[56]/.test(a)],['Clients douteux',a=>a.startsWith('416')],['Autres créances clients',a=>a.startsWith('41')],['Personnel et comptes rattachés',a=>a.startsWith('42')],['Sécurité sociale et autres org. sociaux',a=>a.startsWith('43')],['Impôts sur les bénéfices',a=>a.startsWith('444')],['TVA',a=>a.startsWith('445')],['Autres impôts',a=>a.startsWith('44')],['Groupe et associés',a=>a.startsWith('45')&&!a.startsWith('4562')],['Divers',a=>/^4[67]/.test(a)&&!/^(476|4816)/.test(a)],['Débiteurs divers',a=>/^40/.test(a)&&!a.startsWith('4091')],['Charges constatées d’avance',a=>a.startsWith('486')]];
     for(const [l,f] of rowsE){let v=0;for(const [a,x] of bal)if(!used.has(a)&&x>0&&/^[24]/.test(a)&&!/^2[89]/.test(a)&&f(a)){v+=x;used.add(a)}tot+=v;R.push(['',[l,nf(v),nf(v),'','']])}
@@ -400,12 +405,12 @@ function annexTables(N,T,H,foot,cm,Y){
   const cmtTable=(t,prefix,label)=>{H(t,3);const cols=[{l:label},{l:'Montant',w:'25mm',n:1},{l:'Commentaire',w:'50mm'}],R=[];let tot=0;
     for(const [a,v] of [...bal].sort())if(a.startsWith(prefix)&&v){const x=prefix==='487'?-v:v;tot+=x;R.push(['',[UP(a),nf(x),cm(prefix+':'+a,t+' · '+a)]])}
     R.push(['g',['TOTAL',nf(tot),'']]);T(cols,R)};
-  cmtTable('État des charges constatées d’avance','486','Charges constatées d’avance');
+  K='cca';cmtTable('État des charges constatées d’avance','486','Charges constatées d’avance');
   /* Passif */
-  H('Informations relatives au passif',2);H('Variation du capital',3);
+  G2('Informations relatives au passif',['capi','cpro','prov','det','pca']);K='capi';H('Variation du capital',3);
   {const cols=[{l:'Capital social'},{l:'Nombre d’actions ou parts sociales',w:'34mm',n:1},{l:'Valeur nominale',w:'30mm',n:1}],p=String(ca.parts||'').trim(),v=String(ca.nominal||'').trim();
     T(cols,[['',['Titres en début d’exercice',esc(p),esc(v)]],['',['Titres émis','','']],['',['Titres remboursés ou annulés','','']],['',['Titres en fin d’exercice',esc(p),esc(v)]]])}
-  H('Variation des capitaux propres',3);
+  K='cpro';H('Variation des capitaux propres',3);
   {const rowsC=[['Capital (dont versé...)',a=>/^10[18]/.test(a)||a==='10','cap'],['Primes liées au capital social',a=>a.startsWith('104'),'o'],['Écarts de réévaluation',a=>a.startsWith('105'),'o'],['Réserve légale',a=>a.startsWith('1061'),'a'],['Autres réserves',a=>a.startsWith('106')||a.startsWith('107'),'a'],['Capital souscrit non versé',a=>a.startsWith('109'),'cap'],['Report à nouveau créditeur',a=>a.startsWith('11')&&!a.startsWith('119'),'a'],['Report à nouveau débiteur',a=>a.startsWith('119'),'a'],['Résultat de l’exercice',a=>a.startsWith('12'),'a'],['Subventions d’investissement',a=>a.startsWith('13'),'o'],['Provisions réglementées',a=>a.startsWith('14'),'o']];
     const used=new Set(),R1=[],R2=[],t1=[0,0,0,0,0],t2=[0,0,0];
     for(const [l,f,ty] of rowsC){const g=a=>!used.has(a)&&a[0]==='1'&&f(a),A0=acc(an,g),M=acc(mv,g);for(const a of new Set([...an.keys(),...mv.keys()]))if(g(a))used.add(a);
@@ -415,11 +420,11 @@ function annexTables(N,T,H,foot,cm,Y){
     R1.push(['g',['TOTAL',...t1.map(nf)]]);R2.push(['g',['TOTAL',...t2.map(nf)]]);
     T([{l:'Rubriques'},{l:'Montant à l’ouverture de l’exercice',w:'21mm',n:1},{l:'Affectation du résultat',w:'21mm',n:1},{l:'Distribution de dividendes',w:'21mm',n:1},{l:'Augmentation de capital',w:'21mm',n:1},{l:'Réduction de capital',w:'21mm',n:1}],R1);
     T([{l:'Rubriques'},{l:'Résultat de l’exercice',w:'28mm',n:1},{l:'Autres mouvements',w:'28mm',n:1},{l:'Montant à la clôture de l’exercice',w:'28mm',n:1}],R2)}
-  H('Provisions',3);
+  K='prov';H('Provisions',3);
   {const cols=[{l:'Nature de la provision'},{l:'À l’ouverture de l’exercice',w:'21mm',n:1},{l:'Dotations',w:'21mm',n:1},{l:'Reprises utilisées',w:'21mm',n:1},{l:'Reprises non utilisées',w:'21mm',n:1},{l:'À la clôture de l’exercice',w:'21mm',n:1}],R=[],t=[0,0,0,0];
     for(const [l,f] of [['Provisions pour risques',a=>a.startsWith('151')],['Provisions pour charges',a=>a.startsWith('15')&&!a.startsWith('151')]]){const A0=acc(an,f),M=acc(mv,f),A=r(A0.c-A0.d),D=r(M.c),U2=r(M.d),C=A+D-U2;t[0]+=A;t[1]+=D;t[2]+=U2;t[3]+=C;R.push(['',[l,nf(A),nf(D),nf(U2),'',nf(C)]])}
     R.push(['g',['TOTAL',nf(t[0]),nf(t[1]),nf(t[2]),'',nf(t[3])]]);T(cols,R)}
-  H('Précisions sur les dettes',3);
+  K='det';H('Précisions sur les dettes',3);
   {const cols=[{l:'Rubriques'},{l:'Montant brut',w:'27mm',n:1},{l:'1 an au plus',w:'27mm',n:1},{l:'1 à 5 ans',w:'27mm',n:1},{l:'Plus de 5 ans',w:'27mm',n:1}],used=new Set(),R=[];let tb=0,t1=0;
     const rowsD=[['Emprunts obligataires convertibles',a=>a.startsWith('161'),0],['Autres emprunts obligataires',a=>a.startsWith('163'),0],['Emprunts et dettes aux étab. de crédit',a=>/^(164|51)/.test(a),0],['Emprunts et dettes financières divers',a=>/^(16|17)/.test(a),0],['Dettes sur immo. et comptes rattachés',a=>/^(404|405|4084|269|279)/.test(a),1],['Fournisseurs et comptes rattachés',a=>a.startsWith('40'),1],['Personnel et comptes rattachés',a=>a.startsWith('42'),1],['Sécurité Sociale et autres org. sociaux',a=>a.startsWith('43'),1],['Impôts sur les bénéfices',a=>a.startsWith('444'),1],['TVA',a=>a.startsWith('445'),1],['Obligations cautionnées',a=>false,1],['Autres impôts, taxes et assimilés',a=>a.startsWith('44'),1],['Groupe et associés',a=>a.startsWith('45'),1],['Produits constatés d’avance',a=>a.startsWith('487'),1],['Autres dettes',a=>/^[45]/.test(a),1]];
     const vals=rowsD.map(([l,f,st])=>{let v=0;for(const [a,x] of bal){if(used.has(a)||x>=0||!/^[1-5]/.test(a))continue;const k=classify(a,x);if(!k||k.s!=='P'||/^1[0-5]/.test(a))continue;if(f(a)){v-=x;used.add(a)}}return[l,v,st]});
@@ -428,18 +433,18 @@ function annexTables(N,T,H,foot,cm,Y){
     R.push(['g',['TOTAL',nf(tb),nf(t1),'','']]);
     const e=acc(mv,a=>/^16[^9]/.test(a)&&!a.startsWith('1688'));R.push(['',['Emprunts souscrits en cours d’exercice',nf(r(e.c)),'','','']]);R.push(['',['Emprunts remboursés en cours d’exercice',nf(r(e.d)),'','','']]);
     R.push(['',['Emprunts et dettes contractés auprès des associés',nf(-deb((a,v)=>a.startsWith('45')&&v<0)),'','','']]);T(cols,R)}
-  cmtTable('Précisions sur certains postes de passif','487','Produits constatés d’avance');
+  K='pca';cmtTable('Précisions sur certains postes de passif','487','Produits constatés d’avance');
   /* Compte de résultat */
-  H('Informations relatives au compte de résultat',2);H('Ventilation du chiffre d’affaires',3);
+  G2('Informations relatives au compte de résultat',['vca','cap','cac','exc']);K='vca';H('Ventilation du chiffre d’affaires',3);
   {const CA=N.c.V.CA,ex=Math.min(CA,Math.max(0,Math.round(+String(ca.export||'0').replace(/\s/g,'').replace(',','.')||0)));
     T([{l:'Rubriques'},{l:'France',w:'30mm',n:1},{l:'Étranger',w:'30mm',n:1},{l:'Total',w:'30mm',n:1}],[['',['Chiffre d’affaires',nf(CA-ex),nf(ex),nf(CA)]],['g',['TOTAL',nf(CA-ex),nf(ex),nf(CA)]]])}
-  H('État des charges à payer et des produits à recevoir',3);
+  K='cap';H('État des charges à payer et des produits à recevoir',3);
   for(const [lab,list,sign] of [['Charges à payer',[['408','Fournisseurs - Factures non parvenues'],['4282','Personnel - Dettes provisionnées pour congés payés'],['4286','Personnel - Autres charges à payer'],['4382','Organismes sociaux - Charges sociales sur congés payés'],['4386','Organismes sociaux - Autres charges à payer'],['4486','État - Charges à payer'],['1688','Intérêts courus sur emprunts'],['5186','Banque - Intérêts courus à payer'],['4198','Clients - Avoirs à établir']],-1],['Produits à recevoir',[['418','Clients - Factures à établir'],['4098','Fournisseurs - Avoirs à recevoir'],['4287','Personnel - Produits à recevoir'],['4387','Organismes sociaux - Produits à recevoir'],['4487','État - Produits à recevoir'],['4687','Débiteurs divers - Produits à recevoir'],['5187','Banque - Intérêts courus à recevoir']],1]]){
     const R=[];let tot=0;for(const [p,l] of list){const v=deb((a,x)=>a.startsWith(p)&&x*sign>0)*sign;if(v){tot+=v;R.push(['',[esc(l),nf(v),cm('cp:'+p,lab+' · '+l)]])}}
     R.push(['g',['TOTAL',nf(tot),'']]);T([{l:lab},{l:'Montant',w:'25mm',n:1},{l:'Commentaire',w:'50mm'}],R)}
-  H('Honoraires des commissaires aux comptes',3);
-  T([{l:'Honoraires'},{l:'Commissaire aux comptes 1',w:'30mm',n:1},{l:'Commissaire aux comptes 2',w:'30mm',n:1}],[['',['Afférents à la certification des comptes','','']],['',['Afférents aux services autres','','']],['g',['TOTAL','','']]]);
-  H('Produits et charges exceptionnels',3);
+  K='cac';H('Honoraires des commissaires aux comptes',3);
+  T([{l:'Honoraires'},{l:'Commissaire<br>aux comptes 1',w:'32mm',n:1},{l:'Commissaire<br>aux comptes 2',w:'32mm',n:1}],[['',['Afférents à la certification des comptes','','']],['',['Afférents aux services autres','','']],['g',['TOTAL','','']]]);
+  K='exc';H('Produits et charges exceptionnels',3);
   {const R=[];for(const [l,k] of [['Produits exceptionnels','pex'],['Charges exceptionnelles','cex']]){R.push(['h2r',[l,'','']]);let t=0;for(const [a,v] of [...(N.c.det[k]||new Map())].sort()){t+=v;R.push(['',[UP(a),nf(v),cm('ex:'+a,l+' · '+a)]])}R.push(['g',['TOTAL',nf(t),'']])}
     T([{l:'Rubriques'},{l:'Montant',w:'25mm',n:1},{l:'Commentaire',w:'50mm'}],R)}
 }
@@ -466,6 +471,7 @@ function paginate(D){
     if(u.k==='html'){place(frag(u.html));continue}
     if(u.k==='table'){
       const mk=()=>frag(`<table class="t ${u.cls||''}">${cg(u.cols)}${thd(u.cols)}<tbody></tbody></table>`);
+      if(u.rows.length<=14){const t=mk();t.tBodies[0].innerHTML=u.rows.join('');place(t);continue}
       let t=mk();place(t);let tb=t.tBodies[0];
       for(const h of u.rows){const tr=trFrag(h);tb.appendChild(tr);
         if(over()){tr.remove();const mv=[tr];if(/x-[gtr]\b/.test(tr.className)&&tb.rows.length>1&&!/x-h/.test(tb.lastElementChild.className)){mv.unshift(tb.lastElementChild);tb.lastElementChild.remove()}if(!tb.rows.length){t.remove();toNew(t)}else{newPage();t=mk();body.appendChild(t);tb=t.tBodies[0]}mv.forEach(x=>tb.appendChild(x))}}
@@ -567,9 +573,9 @@ const CSS=`
 @media(max-width:1020px){.ca-wrap{grid-template-columns:minmax(0,1fr)}.ca-pv{position:static;max-height:none}}
 @media print{
   @page{size:A4;margin:0}
-  html,body.ca-printing{background:#fff!important;margin:0!important}
-  body.ca-printing>*:not(#ca-print){display:none!important}
-  body.ca-printing #ca-print{display:block}
+  html,body.ca-on{background:#fff!important;margin:0!important;padding:0!important}
+  body.ca-on>*:not(#ca-print){display:none!important}
+  body.ca-on #ca-print{display:block!important}
   #ca-print .pg{break-after:page;page-break-after:always;margin:0;box-shadow:none}
   #ca-print .pg:last-child{break-after:auto;page-break-after:auto}
 }`;
@@ -582,7 +588,7 @@ function editor(){
   const s=S(),ca=ensure(s),inc=ca.inc;
   const fld=(id,l,p,ph='',ta=false)=>`<div><label for="${id}">${l}</label>${ta?`<textarea id="${id}" data-cf="${p}" rows="2" style="min-height:64px" placeholder="${esc(ph)}">${esc(v(ca,p)||'')}</textarea>`:`<input id="${id}" data-cf="${p}" value="${esc(v(ca,p)||'')}" placeholder="${esc(ph)}">`}</div>`;
   const ck=(k,l)=>`<label class="ck"><input type="checkbox" data-ci="${k}"${inc[k]?' checked':''}>${l}</label>`;
-  const notes=ca.notes.map((n,i)=>`<div class="ca-note"><div class="grid"><div><label for="ca-s-${esc(n.id)}">Partie</label><select id="ca-s-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="sec">${Object.entries(SECS).map(([k,l])=>`<option value="${k}"${k===n.sec?' selected':''}>${l}</option>`).join('')}</select></div><div><label for="ca-h2-${esc(n.id)}">Titre</label><input id="ca-h2-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="h2" value="${esc(n.h2||'')}"></div></div>
+  const notes=ca.notes.map((n,i)=>`<div class="ca-note"${n.off?' style="opacity:.6"':''}><label class="ck"><input type="checkbox" data-cnoff="${esc(n.id)}"${n.off?'':' checked'}>Afficher cette note dans l’annexe</label><div class="grid"><div><label for="ca-s-${esc(n.id)}">Partie</label><select id="ca-s-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="sec">${Object.entries(SECS).map(([k,l])=>`<option value="${k}"${k===n.sec?' selected':''}>${l}</option>`).join('')}</select></div><div><label for="ca-h2-${esc(n.id)}">Titre</label><input id="ca-h2-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="h2" value="${esc(n.h2||'')}"></div></div>
 <div><label for="ca-h3-${esc(n.id)}">Sous-titre</label><input id="ca-h3-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="h3" value="${esc(n.h3||'')}"></div>
 <div><label for="ca-b-${esc(n.id)}">${n.kind==='durees'?'Tableau des durées (« Type | durée », « # » pour un groupe)':'Texte'}</label><textarea id="ca-b-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="body" rows="${Math.min(14,Math.max(4,String(n.body||'').split('\n').length+1))}">${esc(n.body||'')}</textarea></div>
 <div class="acts"><button type="button" class="sm" data-ca="up" data-id="${esc(n.id)}"${i?'':' disabled'} aria-label="Monter la note">Monter</button><button type="button" class="sm" data-ca="down" data-id="${esc(n.id)}"${i<ca.notes.length-1?'':' disabled'} aria-label="Descendre la note">Descendre</button><button type="button" class="sm dg" data-ca="del" data-id="${esc(n.id)}">Supprimer</button></div></div>`).join('');
@@ -594,6 +600,7 @@ ${fld('ca-adr','Adresse','adr','12 rue des Lilas\n69007 Lyon',true)}<div class="
 <div class="panel"><h3>Établi par</h3><div class="grid one">${fld('ca-pn','Nom (couverture et pied de page)','prep.name','Votre nom ou celui de votre cabinet')}${fld('ca-pl','Coordonnées','prep.lines','Adresse, téléphone, site web',true)}
 <div><label for="ca-logo">Logo de la société (facultatif, PNG ou JPEG, 300 Ko au plus)</label><input type="file" id="ca-logo" accept="image/png,image/jpeg,image/webp"></div>${ca.logo?'<button type="button" class="sm" data-ca="nologo">Retirer le logo</button>':''}<p class="err" id="ca-lerr" role="alert" style="margin:0"></p></div></div>
 <div class="panel"><h3>Contenu</h3><div class="grid one">${ck('bilan','Bilan actif et passif')}${ck('cr','Compte de résultat')}${ck('det','Détails des comptes')}${ck('sig','Soldes intermédiaires de gestion')}${ck('ann','Annexe')}</div></div>
+<div class="panel"><h3>Tableaux de l’annexe</h3><p class="note" style="margin-top:0">Cochez les tableaux à faire figurer dans l’annexe.</p><div class="grid one">${ANNT.map(([k,l])=>`<label class="ck"><input type="checkbox" data-ct="${k}"${onT(ca,k)?' checked':''}>${l}</label>`).join('')}</div></div>
 <div class="panel"><h3>Textes de l’annexe</h3><p class="note" style="margin-top:0">Ligne vide : nouveau paragraphe. « - » en début de ligne : puce. **texte** : gras. « ## » : intertitre. Remplacés automatiquement : {fin}, {duree}, {exercice_precedent}, {total_bilan}, {resultat}, {nature_resultat}, {societe}, {siren}.</p><div class="grid one">${notes}</div>
 <div class="grid" style="margin-top:12px"><div><label for="ca-ns">Nouvelle note dans</label><select id="ca-ns">${Object.entries(SECS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><button type="button" data-ca="add">Ajouter une note</button></div>
 <div class="acts" style="margin-top:12px">${last==='reset?'?'<span class="note">Remplacer tous les textes par ceux d’origine ?</span><button type="button" class="sm dg" data-ca="resetOk">Oui, rétablir</button><button type="button" class="sm" data-ca="resetNo">Annuler</button>':'<button type="button" class="sm" data-ca="reset">Rétablir les textes d’origine</button>'}</div></div>
@@ -609,20 +616,20 @@ function comments(slots){
 let html='';
 function preview(){
   const prev=document.getElementById('ca-prev');if(!prev)return;
-  const D=units(),P=paginate(D);html=P.html;prev.innerHTML=html;
+  const D=units(),P=paginate(D);html=P.html;prev.innerHTML=html.replace(/ id="ca-/g,' id="pv-ca-');
+  let pr=document.getElementById('ca-print');if(!pr){pr=document.createElement('div');pr.id='ca-print';pr.className='ca-doc';document.body.appendChild(pr)}pr.innerHTML=html;document.body.classList.add('ca-on');
   const np=document.getElementById('ca-np');if(np)np.textContent=P.n+' pages';
   comments(D.slots);fit();
   return D;
 }
 function fit(){const pv=document.getElementById('ca-pv'),prev=document.getElementById('ca-prev');if(!pv||!prev)return;const w=pv.clientWidth-26,mm=96/25.4;prev.style.zoom=String(Math.min(1,w/(210*mm)))}
 function exportPdf(){
-  if(!html)preview();
-  const prev=document.getElementById('ca-prev');if(prev)prev.innerHTML='';const P=document.createElement('div');P.id='ca-print';P.className='ca-doc';P.innerHTML=html;document.body.appendChild(P);document.body.classList.add('ca-printing');
+  if(!document.getElementById('ca-print'))preview();
   const t=document.title,s=S();document.title='Comptes annuels '+cur().label.replace('/','-')+' - '+s.company;
-  const done=()=>{P.remove();if(prev)prev.innerHTML=html;document.body.classList.remove('ca-printing');document.title=t;removeEventListener('afterprint',done)};
-  addEventListener('afterprint',done);
-  (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>{window.print();setTimeout(()=>{if(document.body.classList.contains('ca-printing')&&!matchMedia('print').matches)done()},1500)},60));
+  const done=()=>{document.title=t;removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(done,60000);
+  window.print();
 }
+function unmount(){document.getElementById('ca-print')?.remove();document.body.classList.remove('ca-on')}
 function changed(){clearTimeout(timer);timer=setTimeout(()=>{preview();api.save()},350)}
 function mount(){
   const root=document.querySelector('.ca-wrap');if(!root)return;
@@ -636,9 +643,11 @@ function mount(){
     else if(t.dataset.cm){ca.cm[t.dataset.cm]=t.value;changed()}});
   wrap.addEventListener('change',e=>{const t=e.target,ca=S().ca;
     if(t.dataset.ci){ca.inc[t.dataset.ci]=t.checked;changed()}
+    else if(t.dataset.ct){ca.annT[t.dataset.ct]=t.checked;slotsKey='';changed()}
+    else if(t.dataset.cnoff){const n=ca.notes.find(x=>x.id===t.dataset.cnoff);if(n){n.off=!t.checked;t.closest('.ca-note').style.opacity=n.off?'.6':'';changed()}}
     else if(t.id==='ca-logo'&&t.files[0]){const f=t.files[0];if(f.size>300*1024){document.getElementById('ca-lerr').textContent='Image trop lourde : 300 Ko au plus.';return}
       const r=new FileReader();r.onload=()=>{ca.logo=String(r.result);api.save();api.render()};r.readAsDataURL(f)}});
-  wrap.addEventListener('click',e=>{const l=e.target.closest('a.tc');if(l){e.preventDefault();const t=document.getElementById(l.getAttribute('href').slice(1));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
+  wrap.addEventListener('click',e=>{const l=e.target.closest('a.tc');if(l){e.preventDefault();const t=document.getElementById('pv-'+l.getAttribute('href').slice(1));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
     const b=e.target.closest('[data-ca]');if(!b)return;const ca=S().ca,a=b.dataset.ca,i=ca.notes.findIndex(x=>x.id===b.dataset.id);
     if(a==='pdf')return exportPdf();
     if(a==='up'&&i>0)[ca.notes[i-1],ca.notes[i]]=[ca.notes[i],ca.notes[i-1]];
@@ -652,5 +661,5 @@ function mount(){
     else return;
     if(a!=='reset'&&a!=='resetNo')api.save();slotsKey='';api.render()});
 }
-return{ensure,view:()=>{ensure(S());return editor()},mount,check:()=>{const N=year(cur());return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
+return{ensure,unmount,view:()=>{ensure(S());return editor()},mount,check:()=>{const N=year(cur());return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
 };
