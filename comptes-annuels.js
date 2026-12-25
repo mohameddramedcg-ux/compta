@@ -272,8 +272,8 @@ function sig(bal){
   V.ca=g('vm')+g('pv');
   return{V,det};
 }
-function year(Y){
-  const inY=e=>e.date.slice(0,4)===Y,tot=api.totals(inY);
+function year(f){
+  const inY=f?e=>e.date>=f.s&&e.date<=f.e:()=>false,tot=api.totals(inY),Y=f?f.label:'';
   const bal=hround(tot),cents=new Map([...tot].map(([a,v])=>[a,v.d-v.c]));
   return{Y,has:tot.size>0,bal,b:bilan(bal),c:cres(bal),g:sig(bal),bc:bilan(cents),cc:cres(cents),
     an:api.totals(e=>inY(e)&&e.j==='AN'),mv:api.totals(e=>inY(e)&&e.j!=='AN')};
@@ -285,7 +285,8 @@ const pc=(v,base)=>base&&v?(v/base*100).toFixed(2).replace('.',','):'';
 const vp=(n,p)=>p&&(n||p)?((n-p)/Math.abs(p)*100).toFixed(2).replace('.',','):'';
 const eurc=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((c||0)/100+0);
 const UP=a=>esc(a)+' - '+esc((api.lab(a)||'').toLocaleUpperCase('fr-FR'));
-const fdY=(Y,md)=>md+'/'+Y;
+const fdt=d=>d?d.split('-').reverse().join('/'):'';
+const cur=()=>api.fy().cur,prv=()=>api.fy().prev;
 const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 function md(t){
   const U=[];
@@ -306,7 +307,8 @@ const trw=(cols,cls,cells)=>`<tr class="${cls?'x-'+cls:''}">`+cells.map((v,i)=>`
 
 /* ---------- Construction du document ---------- */
 function units(){
-  const s=S(),ca=ensure(s),Y=s.year,PY=String(+Y-1),N=year(Y),Pd=year(PY),hp=Pd.has,U=[],slots=[];
+  const s=S(),ca=ensure(s),F=cur(),P0=prv(),Y=F.label,PY=P0?P0.label:'N-1',EY=fdt(F.e),EP=P0?fdt(P0.e):'N-1',N=year(F),Pd=year(P0),hp=Pd.has,U=[],slots=[];
+  const dur=f=>f&&f.months!==12?`<br>(${f.months} mois)`:'';
   const T=(cols,rows,cls)=>U.push({k:'table',cols,rows:rows.map(r=>trw(cols,r[0],r[1])),cls});
   const title=(t,id)=>U.push({k:'html',html:`<div class="ttl kwn" data-toc="${id}">${t}</div>`});
   const div=(t,id)=>U.push({k:'div',t,id});
@@ -314,10 +316,10 @@ function units(){
   const H=(t,l)=>U.push({k:'html',html:`<h${l} class="kwn">${esc(t)}</h${l}>`});
   const foot=h=>U.push({k:'html',html:`<div class="fn">${h}</div>`});
   const cm=(key,label)=>{slots.push([key,label]);return esc(ca.cm[key]||'')};
-  const cBil=[{l:'Postes'},{l:'Brut',w:'18mm',n:1},{l:'Amort. &amp;<br>dépréc.',w:'18mm',n:1},{l:`Net<br>31/12/${Y}`,w:'18mm',n:1},{l:`Net<br>31/12/${PY}`,w:'18mm',n:1}];
-  const cPas=[{l:'Postes'},{l:`31/12/${Y}`,w:'20mm',n:1},{l:`31/12/${PY}`,w:'20mm',n:1}];
-  const cCR=[{l:'Postes'},{l:Y,w:'18mm',n:1},{l:PY,w:'18mm',n:1}];
-  const cSG=[{l:'Postes'},{l:Y,w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:PY,w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:'Var. (€)',w:'14mm',n:1},{l:'Var. (%)',w:'14mm',n:1}];
+  const cBil=[{l:'Postes'},{l:'Brut',w:'18mm',n:1},{l:'Amort. &amp;<br>dépréc.',w:'18mm',n:1},{l:`Net<br>${EY}`,w:'18mm',n:1},{l:`Net<br>${EP}`,w:'18mm',n:1}];
+  const cPas=[{l:'Postes'},{l:`${EY}`,w:'20mm',n:1},{l:`${EP}`,w:'20mm',n:1}];
+  const cCR=[{l:'Postes'},{l:esc(Y)+dur(F),w:'17mm',n:1},{l:esc(PY)+dur(P0),w:'17mm',n:1},{l:'Variation<br>(€)',w:'16mm',n:1},{l:'Variation<br>(%)',w:'14mm',n:1}];
+  const cSG=[{l:'Postes'},{l:esc(Y)+dur(F),w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:esc(PY)+dur(P0),w:'14mm',n:1},{l:'Rép. (%)',w:'14mm',n:1},{l:'Var. (€)',w:'14mm',n:1},{l:'Var. (%)',w:'14mm',n:1}];
   const cls=t=>t==='n'?'':t==='s'?'':t;
   const actif=det=>{const R=[];for(const [k,l,t] of AR){if(t==='h'){R.push(['h',[l,'','','','']]);continue}
     const x=N.b.A[k]||{b:0,a:0},y=Pd.b.A[k]||{b:0,a:0};R.push([cls(t),[l,nf(x.b),nf(x.a),nf(x.b-x.a),hp?nf(y.b-y.a):'']]);
@@ -327,10 +329,11 @@ function units(){
     R.push([cls(t),[l,nf(N.b.P[k]),hp?nf(Pd.b.P[k]):'']]);
     if(det&&t==='n'){const m1=N.b.dP[k]||new Map(),m2=Pd.b.dP[k]||new Map(),ks=[...new Set([...m1.keys(),...m2.keys()])].sort();
       if(ks.length){ks.forEach(a=>R.push(['d',[UP(a),nf(m1.get(a)),nf(m2.get(a))]]));R.push(['sp',['','','']])}}}return R};
-  const compte=det=>{const R=[];for(const [k,l,t] of CR){if(t==='h'){R.push(['h',[l,'','']]);continue}if(t==='s'){R.push(['',[l,'','']]);continue}
-    R.push([cls(t),[l,nf(N.c.V[k]),hp?nf(Pd.c.V[k]):'']]);
+  const cv=(n,p)=>[nf(n),hp?nf(p):'',hp?nf((n||0)-(p||0)):'',hp?vp(n||0,p||0):''];
+  const compte=det=>{const R=[],E5=['','','',''];for(const [k,l,t] of CR){if(t==='h'){R.push(['h',[l,...E5]]);continue}if(t==='s'){R.push(['',[l,...E5]]);continue}
+    R.push([cls(t),[l,...cv(N.c.V[k],Pd.c.V[k])]]);
     if(det&&t==='n'){const m1=N.c.det[k]||new Map(),m2=Pd.c.det[k]||new Map(),ks=[...new Set([...m1.keys(),...m2.keys()])].sort();
-      if(ks.length){ks.forEach(a=>R.push(['d',[UP(a),nf(m1.get(a)),nf(m2.get(a))]]));R.push(['sp',['','','']])}}}return R};
+      if(ks.length){ks.forEach(a=>R.push(['d',[UP(a),...cv(m1.get(a),m2.get(a))]]));R.push(['sp',['',...E5]])}}}return R};
   const gestion=det=>{const R=[],c1=N.g.V.ca,c2=Pd.g.V.ca;
     const line=(cl,l,n,p)=>[cl,[l,nf(n),pc(n,c1),hp?nf(p):'',hp?pc(p,c2):'',hp?nf(n-p):'',hp?vp(n,p):'']];
     for(const [k,l,t] of SG){if(t==='h'){R.push(['h',[l,'','','','','','']]);continue}
@@ -346,8 +349,8 @@ function units(){
   if(ca.inc.sig){div('Dossier de gestion','ges');title('Soldes intermédiaires de gestion','sig');T(cSG,gestion(false));brk();title('Soldes intermédiaires de gestion détaillés','sigd');T(cSG,gestion(true))}
   if(ca.inc.ann){
     div('Annexe','ann');
-    const ph={fin:fdY(Y,'31/12'),debut:fdY(Y,'01/01'),duree:'12',societe:s.company,siren:s.siren,
-      exercice_precedent:hp?`L’exercice précédent avait une durée de **12** mois recouvrant la période du **01/01/${PY}** au **31/12/${PY}**.`:'Il s’agit du premier exercice présenté dans ce logiciel.',
+    const ph={fin:EY,debut:fdt(F.s),duree:String(F.months),societe:s.company,siren:s.siren,
+      exercice_precedent:hp?`L’exercice précédent avait une durée de **${P0.months}** mois recouvrant la période du **${fdt(P0.s)}** au **${EP}**.`:'Il s’agit du premier exercice présenté dans ce logiciel.',
       total_bilan:eurc(N.bc.A.T3.b-N.bc.A.T3.a),resultat:eurc(N.cc.V.R),nature_resultat:N.cc.V.R>=0?'un bénéfice':'une perte'};
     const notes=sec=>{let h2='';for(const n of ca.notes.filter(x=>x.sec===sec)){
       if(n.h2&&n.h2!==h2){H(n.h2,2);h2=n.h2}if(n.h3)H(n.h3,3);
@@ -443,7 +446,7 @@ function annexTables(N,T,H,foot,cm,Y){
 
 /* ---------- Pagination A4 ---------- */
 function paginate(D){
-  const s=S(),ca=s.ca,Y=s.year,M=document.createElement('div');M.className='ca-doc ca-measure';document.body.appendChild(M);
+  const s=S(),ca=s.ca,Y=cur().label,M=document.createElement('div');M.className='ca-doc ca-measure';document.body.appendChild(M);
   const pages=[];let body=null;
   const hdr=`<div class="pg-h"><span>${esc(s.company)}</span><span>Comptes annuels ${esc(Y)}</span></div><div class="pg-f"><span>${esc(ca.prep.name||'')}</span><span class="pg-n"></span></div>`;
   const newPage=(c='')=>{const pg=document.createElement('div');pg.className='pg '+c;pg.innerHTML=hdr+'<div class="pg-b"></div>';M.appendChild(pg);pages.push(pg);body=pg.querySelector('.pg-b');return pg};
@@ -477,10 +480,10 @@ function paginate(D){
   const html=pages.map(p=>p.outerHTML).join('');M.remove();return{html,n};
 }
 function cover(){
-  const s=S(),ca=s.ca,Y=s.year,si=String(s.siren||'').replace(/^(\d{3})(\d{3})(\d{3})$/,'$1.$2.$3');
+  const s=S(),ca=s.ca,F=cur(),Y=F.label,si=String(s.siren||'').replace(/^(\d{3})(\d{3})(\d{3})$/,'$1.$2.$3');
   const logo=/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/.test(ca.logo||'')?`<div class="cv-logo"><img src="${ca.logo}" alt=""></div>`:'';
   const lines=t=>String(t||'').split('\n').filter(x=>x.trim()).map(esc).join('<br>');
-  return `<div class="cv-band"></div>${logo}<div class="cv-t">Comptes annuels ${esc(Y)}</div><div class="cv-s">Exercice du 01/01/${esc(Y)} au 31/12/${esc(Y)}</div><div class="cv-r"></div>
+  return `<div class="cv-band"></div>${logo}<div class="cv-t">Comptes annuels ${esc(Y)}</div><div class="cv-s">Exercice du ${fdt(F.s)} au ${fdt(F.e)}${F.months!==12?` (${F.months} mois)`:''}</div><div class="cv-r"></div>
 <div class="cv-co"><div class="cv-n">${esc(s.company)}</div><div class="cv-a">${lines(ca.adr)}</div>${si?`<div class="cv-i">SIREN : ${esc(si)}</div>`:''}${ca.forme?`<div class="cv-i">Forme juridique : ${esc(ca.forme)}</div>`:''}${ca.tva?`<div class="cv-i">N° TVA : ${esc(ca.tva)}</div>`:''}</div>
 ${ca.prep.name||ca.prep.lines?`<div class="cv-p"><div class="cv-pn">${esc(ca.prep.name)}</div><div class="cv-pl">${lines(ca.prep.lines)}</div></div>`:''}`;
 }
@@ -583,7 +586,7 @@ function editor(){
 <div><label for="ca-h3-${esc(n.id)}">Sous-titre</label><input id="ca-h3-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="h3" value="${esc(n.h3||'')}"></div>
 <div><label for="ca-b-${esc(n.id)}">${n.kind==='durees'?'Tableau des durées (« Type | durée », « # » pour un groupe)':'Texte'}</label><textarea id="ca-b-${esc(n.id)}" data-cn="${esc(n.id)}" data-nf="body" rows="${Math.min(14,Math.max(4,String(n.body||'').split('\n').length+1))}">${esc(n.body||'')}</textarea></div>
 <div class="acts"><button type="button" class="sm" data-ca="up" data-id="${esc(n.id)}"${i?'':' disabled'} aria-label="Monter la note">Monter</button><button type="button" class="sm" data-ca="down" data-id="${esc(n.id)}"${i<ca.notes.length-1?'':' disabled'} aria-label="Descendre la note">Descendre</button><button type="button" class="sm dg" data-ca="del" data-id="${esc(n.id)}">Supprimer</button></div></div>`).join('');
-  return `<div class="head"><div><h2>Comptes annuels ${esc(s.year)}</h2><p>Bilan, compte de résultat, détail des comptes, soldes intermédiaires de gestion et annexe, mis en page en A4. Modifiez les textes à gauche : l’aperçu se met à jour, puis exportez en PDF.</p></div><button class="pri" data-ca="pdf">Exporter en PDF</button></div>
+  return `<div class="head"><div><h2>Comptes annuels ${esc(cur().label)}</h2><p>Bilan, compte de résultat, détail des comptes, soldes intermédiaires de gestion et annexe, mis en page en A4, comparés à l’exercice précédent${prv()?' ('+esc(prv().label)+')':''}. Modifiez les textes à gauche : l’aperçu se met à jour, puis exportez en PDF.</p></div><button class="pri" data-ca="pdf">Exporter en PDF</button></div>
 <div class="ca-wrap"><div class="ca-ed">
 <div class="panel"><h3>Société</h3><div class="grid one"><p class="note" style="margin:0">${esc(s.company)}${s.siren?' · SIREN '+esc(s.siren):''}. La raison sociale et le SIREN se modifient dans Paramètres.</p>
 ${fld('ca-adr','Adresse','adr','12 rue des Lilas\n69007 Lyon',true)}<div class="grid">${fld('ca-fo','Forme juridique','forme','SARL')}${fld('ca-tva','N° de TVA','tva','FR00123456789')}</div>
@@ -615,7 +618,7 @@ function fit(){const pv=document.getElementById('ca-pv'),prev=document.getElemen
 function exportPdf(){
   if(!html)preview();
   const prev=document.getElementById('ca-prev');if(prev)prev.innerHTML='';const P=document.createElement('div');P.id='ca-print';P.className='ca-doc';P.innerHTML=html;document.body.appendChild(P);document.body.classList.add('ca-printing');
-  const t=document.title,s=S();document.title='Comptes annuels '+s.year+' - '+s.company;
+  const t=document.title,s=S();document.title='Comptes annuels '+cur().label.replace('/','-')+' - '+s.company;
   const done=()=>{P.remove();if(prev)prev.innerHTML=html;document.body.classList.remove('ca-printing');document.title=t;removeEventListener('afterprint',done)};
   addEventListener('afterprint',done);
   (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>{window.print();setTimeout(()=>{if(document.body.classList.contains('ca-printing')&&!matchMedia('print').matches)done()},1500)},60));
@@ -649,5 +652,5 @@ function mount(){
     else return;
     if(a!=='reset'&&a!=='resetNo')api.save();slotsKey='';api.render()});
 }
-return{ensure,view:()=>{ensure(S());return editor()},mount,check:()=>{const s=S(),N=year(s.year);return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
+return{ensure,view:()=>{ensure(S());return editor()},mount,check:()=>{const N=year(cur());return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
 };
