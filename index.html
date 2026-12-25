@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Logiciel comptable</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <style id="css">
 /* VOICE work: a money tool, dense and exact, like a bank's back office
    IDEA a weather-chart ledger: navy field, figures coded cold to hot (teal produits, red charges)
@@ -102,6 +102,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 .ck{display:flex;align-items:center;color:var(--ink);font-size:15px}
 .stack3>*+*{margin-top:20px}
 </style></head><body><div id="root"><p class="band" style="padding-top:32px">Chargement du logiciel comptable…</p></div>
+<script src="comptes-annuels.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -120,8 +121,8 @@ const ymd=d=>(d||'').replace(/-/g,'');
 const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
-const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['echanges','Imports et FEC'],['plan','Paramètres']];
-const PCG=[['101','Capital social'],['106','Réserves'],['120','Résultat de l’exercice (bénéfice)'],['129','Résultat de l’exercice (perte)'],['164','Emprunts bancaires'],['205','Concessions, brevets, logiciels'],['2154','Matériel industriel'],['2182','Matériel de transport'],['2183','Matériel de bureau et informatique'],['2184','Mobilier'],['2805','Amortissements concessions, brevets, logiciels'],['28154','Amortissements matériel industriel'],['28182','Amortissements matériel de transport'],['28183','Amortissements matériel de bureau et informatique'],['28184','Amortissements mobilier'],['401','Fournisseurs'],['404','Fournisseurs d’immobilisations'],['411','Clients'],['421','Personnel, rémunérations dues'],['431','Sécurité sociale'],['44562','TVA déductible sur immobilisations'],['44566','TVA déductible sur biens et services'],['44571','TVA collectée'],['471','Compte d’attente'],['512','Banque'],['530','Caisse'],['601','Achats de matières premières'],['606','Achats non stockés, fournitures'],['613','Locations'],['616','Primes d’assurance'],['622','Honoraires'],['623','Publicité'],['625','Déplacements, missions'],['626','Frais postaux et télécoms'],['627','Services bancaires'],['641','Rémunérations du personnel'],['645','Charges de sécurité sociale'],['661','Charges d’intérêts'],['675','Valeurs comptables des éléments d’actif cédés'],['6811','Dotations aux amortissements des immobilisations'],['706','Prestations de services'],['707','Ventes de marchandises'],['758','Produits divers de gestion'],['775','Produits des cessions d’éléments d’actif']];
+const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['plan','Paramètres']];
+const PCG=[['101','Capital social'],['106','Réserves'],['120','Résultat de l’exercice (bénéfice)'],['129','Résultat de l’exercice (perte)'],['164','Emprunts bancaires'],['205','Concessions, brevets, logiciels'],['2154','Matériel industriel'],['2182','Matériel de transport'],['2183','Matériel de bureau et informatique'],['2184','Mobilier'],['2805','Amortissements concessions, brevets, logiciels'],['28154','Amortissements matériel industriel'],['28182','Amortissements matériel de transport'],['28183','Amortissements matériel de bureau et informatique'],['28184','Amortissements mobilier'],['401','Fournisseurs'],['404','Fournisseurs d’immobilisations'],['411','Clients'],['421','Personnel, rémunérations dues'],['431','Sécurité sociale'],['44562','TVA déductible sur immobilisations'],['44566','TVA déductible sur biens et services'],['44571','TVA collectée'],['471','Compte d’attente'],['512','Banque'],['530','Caisse'],['601','Achats de matières premières'],['606','Achats non stockés, fournitures'],['613','Locations'],['616','Primes d’assurance'],['622','Honoraires'],['623','Publicité'],['625','Déplacements, missions'],['626','Frais postaux et télécoms'],['627','Services bancaires'],['641','Rémunérations du personnel'],['645','Charges de sécurité sociale'],['661','Charges d’intérêts'],['657','Valeurs comptables des immobilisations incorporelles et corporelles cédées'],['675','Valeurs comptables des éléments d’actif cédés'],['6811','Dotations aux amortissements des immobilisations'],['706','Prestations de services'],['707','Ventes de marchandises'],['757','Produits des cessions d’immobilisations incorporelles et corporelles'],['758','Produits divers de gestion'],['775','Produits des cessions d’éléments d’actif']];
 const JDEF={VT:'Ventes',AC:'Achats',BQ:'Banque',OD:'Opérations diverses',AN:'À-nouveaux'};
 const OPS=[['Facture de vente','VT','706','v'],['Facture d’achat','AC','606','a'],['Dépense payée par banque','BQ','626','d'],['Encaissement client','BQ','','e'],['Règlement fournisseur','BQ','','p']];
 const RULES='URSSAF = 431\nLOYER = 613\nORANGE = 626\nASSURANCE = 616\nFRAIS = 627\nCOMMISSION = 627\nSNCF = 625\nSALAIRE = 421';
@@ -228,8 +229,8 @@ function cede(a,date,price){
   if(date<=S.lock)return 'Cette date est dans une période validée (jusqu’au '+fd(S.lock)+').';
   if(date<a.date)return 'La cession ne peut pas précéder la mise en service.';
   a.out={date,price};const Y=date.slice(0,4),r=rowY(a,Y),dot=r?r.dot:0,cum=cumEnd(a,Y),vnc=a.base-cum,n=ensureAm(a.acc);
-  need('6811');need('675');need('775');
-  const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['675',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push(['512',price,0],['775',0,price]);
+  need('6811');need('657');need('757');
+  const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push(['512',price,0],['757',0,price]);
   if(!replaceGen('ces'+a.id,{date,pd:date,j:'OD',ref:'CES-'+a.id,lib:(price?'Cession ':'Mise au rebut ')+a.lib,lines:L})){a.out=null;return 'Écriture de cession déjà validée.'}
   return '';
 }
@@ -309,6 +310,7 @@ function genAN(Y){
   return replaceGen('an'+ny,{date:d,pd:d,j:'AN',ref:'AN-'+ny,lib:'À-nouveaux '+ny,lines:L})?'':'Les à-nouveaux '+ny+' sont déjà validés.';
 }
 
+const CA=window.ComptesAnnuels?window.ComptesAnnuels({S:()=>S,totals,lab:a=>lab(a),esc,save,render}):null;
 function render(){
   const tab=TABS.find(t=>t[0]===location.hash.slice(1))?.[0]||'tableau';
   AM=new Map(S.accounts);
@@ -318,10 +320,11 @@ function render(){
 <main class="band">${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}</main>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
-  status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();
+  status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();if(tab==='comptes')CA?.mount();
 }
 
 const V={};
+V.comptes=()=>CA?CA.view():'<p class="empty">Le module des comptes annuels n’a pas pu être chargé.</p>';
 V.tableau=()=>{
   const m=totals(inY),prod=-sp(m,'7'),chg=sp(m,'6'),res=prod-chg,ca=-sp(m,'70'),tre=sp(m,'51')+sp(m,'53'),cli=sp(m,'411'),tva=-sp(m,'4457')-sp(m,'4456');
   const mo=monthly();let last=-1;mo.forEach((x,i)=>{if(x.p||x.c)last=i});
@@ -424,7 +427,7 @@ V.immobilisations=()=>{
   const rows=A.map(a=>{const r=rowY(a,Y),c=cumEnd(a,Y),act=a.date.slice(0,4)<=Y,ce=a.out&&S.entries.find(e=>e.src==='ces'+a.id),cv=ce&&ce.num;
     let h=`<tr class="g"><td style="min-width:12em">${esc(a.lib)}<span class="al"><span class="acc">${esc(a.acc)}</span> ${esc(lab(a.acc))}${a.out?` · ${a.out.price?'cédée':'mise au rebut'} le ${fd(a.out.date)}${a.out.price?' pour '+eur(a.out.price):''}`:''}</span></td><td class="n" style="text-align:left">${fd(a.date)}</td><td class="n">${eur(a.base)}</td><td style="white-space:nowrap">${a.dur} ans · ${a.mode==='D'?'dégressif ×'+String(COEF(a.dur)).replace('.',','):'linéaire'}</td><td class="n">${act?eur(r?r.dot:0):'—'}</td><td class="n">${act?eur(c):'—'}</td><td class="n">${act?eur(a.base-c):'—'}</td>
 <td><div class="acts" style="flex-wrap:nowrap"><button class="sm" data-act="plan" data-id="${a.id}" aria-expanded="${ui.openA===a.id}">Plan</button>${a.out?(cv?'':`<button class="sm" data-act="uncede" data-id="${a.id}">Annuler la sortie</button>`):`<button class="sm" data-act="cesOpen" data-id="${a.id}">Céder</button>`}${cv?'':ui.del==='a'+a.id?`<button class="sm dg" data-act="delAOk" data-id="${a.id}">Confirmer</button>`:`<button class="sm" data-act="delA" data-id="${a.id}">Supprimer</button>`}</div></td></tr>`;
-    if(ui.ces===a.id)h+=`<tr class="sub"><td colspan="8"><form id="cesf" data-id="${a.id}"><div class="grid"><div><label for="c-d">Date de sortie</label><input type="date" id="c-d" value="${esc(today()>S.lock?today():'')}"></div><div><label for="c-p">Prix de cession HT (0 = mise au rebut)</label><input id="c-p" class="n" inputmode="decimal" value="0"></div><div class="acts"><button class="pri" type="submit">Comptabiliser la sortie</button><button type="button" data-act="cesNo">Annuler</button></div></div><p class="note" style="margin:8px 0 0">L’écriture passe la dotation complémentaire jusqu’à la date de sortie, sort la valeur brute et les amortissements, constate la valeur nette (675) et le prix encaissé en banque (775).</p><p class="err" id="cerr" role="alert" style="margin:4px 0 0"></p></form></td></tr>`;
+    if(ui.ces===a.id)h+=`<tr class="sub"><td colspan="8"><form id="cesf" data-id="${a.id}"><div class="grid"><div><label for="c-d">Date de sortie</label><input type="date" id="c-d" value="${esc(today()>S.lock?today():'')}"></div><div><label for="c-p">Prix de cession HT (0 = mise au rebut)</label><input id="c-p" class="n" inputmode="decimal" value="0"></div><div class="acts"><button class="pri" type="submit">Comptabiliser la sortie</button><button type="button" data-act="cesNo">Annuler</button></div></div><p class="note" style="margin:8px 0 0">L’écriture passe la dotation complémentaire jusqu’à la date de sortie, sort la valeur brute et les amortissements, constate la valeur nette (657) et le prix encaissé en banque (757), selon le plan comptable en vigueur depuis 2025.</p><p class="err" id="cerr" role="alert" style="margin:4px 0 0"></p></form></td></tr>`;
     if(ui.openA===a.id)h+=`<tr class="sub"><td colspan="8"><div class="scroll"><table><thead><tr><th>Exercice</th><th class="n">Dotation</th><th class="n">Amortissements cumulés</th><th class="n">Valeur nette</th></tr></thead><tbody>${sched(a).map(r=>`<tr${String(r.y)===Y?' style="color:var(--yl)"':''}><td>${r.y}${r.out?' (jusqu’à la sortie)':''}</td><td class="n">${eur(r.dot)}</td><td class="n">${eur(r.cum)}</td><td class="n">${eur(r.vnc)}</td></tr>`).join('')}</tbody></table></div></td></tr>`;
     return h}).join('');
   return `<div class="head"><div><h2>Valeur nette des immobilisations : ${eur(vb-ac)} au 31/12/${esc(Y)}</h2><p>${A.length} immobilisation${A.length>1?'s':''} au registre. Dotation ${esc(Y)} : ${eur(ds.t)}, ${ds.txt.toLowerCase()}.</p></div>${ds.t&&!(ds.e&&ds.e.num)?`<button class="pri" data-act="dot">${ds.e?'Mettre à jour':'Comptabiliser'} les dotations ${esc(Y)}</button>`:''}</div>
