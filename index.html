@@ -126,6 +126,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 </style></head><body><div id="root"><p class="band" style="padding-top:32px">Chargement du logiciel comptable…</p></div>
 <script src="comptes-annuels.js"></script>
 <script src="factures.js"></script>
+<script src="robot.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -150,7 +151,7 @@ const d360d=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*360+(+b.slice(5,7)-+a.slice(5,7
 const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5+1)/30.4375));
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
-const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['dossiers','Dossiers'],['exercices','Exercices et balances'],['plan','Paramètres']];
+const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['robot','Robot'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['dossiers','Dossiers'],['exercices','Exercices et balances'],['plan','Paramètres']];
 const PCG=[['101','Capital social'],['106','Réserves'],['120','Résultat de l’exercice (bénéfice)'],['129','Résultat de l’exercice (perte)'],['164','Emprunts bancaires'],['205','Concessions, brevets, logiciels'],['2154','Matériel industriel'],['2182','Matériel de transport'],['2183','Matériel de bureau et informatique'],['2184','Mobilier'],['2805','Amortissements concessions, brevets, logiciels'],['28154','Amortissements matériel industriel'],['28182','Amortissements matériel de transport'],['28183','Amortissements matériel de bureau et informatique'],['28184','Amortissements mobilier'],['401','Fournisseurs'],['404','Fournisseurs d’immobilisations'],['411','Clients'],['421','Personnel, rémunérations dues'],['431','Sécurité sociale'],['44562','TVA déductible sur immobilisations'],['44566','TVA déductible sur biens et services'],['44571','TVA collectée'],['471','Compte d’attente'],['512','Banque'],['530','Caisse'],['601','Achats de matières premières'],['606','Achats non stockés, fournitures'],['613','Locations'],['616','Primes d’assurance'],['622','Honoraires'],['623','Publicité'],['625','Déplacements, missions'],['626','Frais postaux et télécoms'],['627','Services bancaires'],['641','Rémunérations du personnel'],['645','Charges de sécurité sociale'],['661','Charges d’intérêts'],['657','Valeurs comptables des immobilisations incorporelles et corporelles cédées'],['675','Valeurs comptables des éléments d’actif cédés'],['6811','Dotations aux amortissements des immobilisations'],['706','Prestations de services'],['707','Ventes de marchandises'],['757','Produits des cessions d’immobilisations incorporelles et corporelles'],['758','Produits divers de gestion'],['775','Produits des cessions d’éléments d’actif']];
 const JDEF={VT:'Ventes',AC:'Achats',BQ:'Banque',OD:'Opérations diverses',AN:'À-nouveaux',RB:'Reprise de balance'};
 const OPS=[['Facture de vente','VT','706','v'],['Facture d’achat','AC','606','a'],['Dépense payée par banque','BQ','626','d'],['Encaissement client','BQ','','e'],['Règlement fournisseur','BQ','','p']];
@@ -204,7 +205,7 @@ function sample(){
 function migrate(o){
   o.journals=o.journals||{};for(const k in JDEF)if(!o.journals[k])o.journals[k]=JDEF[k];
   o.assets=o.assets||[];o.aseq=o.aseq||o.assets.reduce((m,a)=>Math.max(m,a.id),0);
-  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];
+  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];o.robot=o.robot&&Array.isArray(o.robot.ex)?o.robot:{ex:[],franchise:false};
   const have=new Set(o.accounts.map(a=>a[0]));for(const a of PCG)if(!have.has(a[0]))o.accounts.push(a.slice());
   for(const e of o.entries)if(!e.pd)e.pd=e.date;
   if(!Array.isArray(o.fy)||!o.fy.length){const ys=[...o.entries.map(e=>e.date.slice(0,4)),String(o.year||'').slice(0,4)||today().slice(0,4)].filter(y=>/^\d{4}$/.test(y)).sort();
@@ -548,7 +549,7 @@ const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k
 function accParent(a){for(let k=a.length-1;k>=2;k--){const p=a.slice(0,k),l=AM.get(p)||PL.get(p);if(l)return p+' '+l}return ''}
 function accHint(l,i){const a=(l&&l.a||'').trim();if(!a)return '';if(AM.has(a))return esc(lab(a));
   if(!/^[1-8]\d{2,7}$/.test(a))return '<span class="bad">Numéro de 3 à 8 chiffres, commençant par 1 à 8</span>';
-  const par=accParent(a),v=l.nl!=null?l.nl:(PL.get(a)||par.replace(/^\d+ /,''));
+  const par=accParent(a),v=l.nl!=null?l.nl:(PL.get(a)||GLAB[a]||(RB&&RB.LAB[a])||par.replace(/^\d+ /,''));
   return `<span class="bad">Compte absent du plan</span><span class="newacc"><input data-nal="${i}" value="${esc(v)}" placeholder="Intitulé du compte ${esc(a)}" aria-label="Intitulé du nouveau compte ${esc(a)}"${par?` title="Rattaché à ${esc(par)}"`:''}><button type="button" class="sm pri" data-act="accNew" data-li="${i}">Créer le compte</button></span>${par?`<span class="mu" style="display:block">dans ${esc(par)}</span>`:''}`}
 const linesHTML=d=>d.lines.map((l,i)=>`<tr><td style="min-width:8.5em"><input list="acs" aria-label="Compte, ligne ${i+1}" data-li="${i}" data-k="a" value="${esc(l.a)}" placeholder="512"><span class="al" id="al${i}">${accHint(l,i)}</span></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Débit, ligne ${i+1}" data-li="${i}" data-k="d" value="${esc(l.d)}"></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Crédit, ligne ${i+1}" data-li="${i}" data-k="c" value="${esc(l.c)}"></td><td><button type="button" class="sm" data-act="delLine" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join('');
 /* Écran partagé : saisie à gauche, justificatif à droite, dès qu'une facture est ouverte ou qu'un justificatif est joint */
@@ -563,6 +564,16 @@ ${FX?`<div class="chips">${pjChips(d.pj,'draft')}<label class="btn sm" for="pjf"
 <p class="err" id="err" role="alert"></p>
 <div class="acts"><button class="pri" id="sv" type="submit">Enregistrer l’écriture</button><button type="button" data-act="reset">${ui.edit?'Annuler la modification':ui.inv?'Quitter cette facture':'Vider le formulaire'}</button></div>
 </form>`;
+V.robot=()=>{
+  if(!RB)return '<p class="empty">Le robot n’a pas pu être chargé.</p>';if(ui.chatD!==DOS.cur)ui.chat=[];const C=ui.chat||[],n=S.robot.ex.length,ti=S.tiers.length;
+  const X=['Quelle est ma trésorerie ?','Combien de TVA à reverser ?','Principales charges','Dans quel compte passer une assurance ?','Passe le loyer 1200 € TTC, bailleur SCI des Quais'];
+  return `<div class="head"><div><h2>Robot comptable</h2><p>Il prépare l’écriture de chaque facture déposée, explique son choix et retient vos corrections. Il fonctionne sur cet appareil : ni abonnement, ni envoi à un service d’IA.</p></div><a class="btn pri" href="#saisie">Déposer des factures</a></div>
+<div class="cols wide"><div class="panel"><h3>Posez une question</h3><div aria-live="polite">${C.map((c,i)=>`<div style="margin:0 0 16px"><p class="mu" style="margin:0 0 4px">${esc(c.q)}</p><p style="margin:0">${esc(c.r.t)}</p>${c.r.l?`<table style="margin-top:6px"><tbody>${c.r.l.map(([a,b])=>`<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td></tr>`).join('')}</tbody></table>`:''}${c.r.ecriture?`<div class="acts" style="margin-top:8px"><button type="button" class="sm pri" data-act="rbGo" data-i="${i}">Ouvrir l’écriture dans la saisie</button></div>`:''}</div>`).join('')}</div>
+<form id="rbf" class="acts"><input id="rb-q" aria-label="Votre question" autocomplete="off" placeholder="Combien ai-je dépensé en assurance ?" style="flex:1 1 14em;width:auto"><button class="pri" type="submit">Demander</button></form>
+<div class="chips">${X.map(x=>`<button type="button" class="sm" style="white-space:normal;text-align:left" data-act="rbX">${esc(x)}</button>`).join('')}</div></div>
+<div class="panel"><h3>Ce qu’il a appris</h3><p style="margin-top:0">${ti} tiers et ${n} facture${n>1?'s':''} retenue${n>1?'s':''} dans ce dossier.</p><p class="note">Il suit des règles comptables et vos habitudes : ce n’est pas une IA conversationnelle. Les écritures restent au brouillard, à vérifier.</p>
+<label class="ck"><input type="checkbox" id="rb-fr"${S.robot.franchise?' checked':''}>Société en franchise de TVA (ne récupère pas la TVA)</label>${n?'<div class="acts" style="margin-top:12px"><button type="button" class="sm" data-act="rbOubli">Oublier les factures retenues</button></div>':''}</div></div>`;
+};
 V.saisie=()=>{
   const d=ui.draft||(ui.draft=blank());if(FX)invQ();
   if(splitOn())return splitView(d);
@@ -920,6 +931,21 @@ async function pjForget(p){if(!FX||pjRefs().has(p.id)||invQ().some(k=>k.id===p.i
 async function pjGc(){if(!FX)return;try{const R=pjRefs(),lim=new Date(Date.now()-864e5).toISOString();for(const k of invQ())R.add(k.id);for(const r of await FX.all())if(r.dossier===DOS.cur&&!R.has(r.id)&&r.at<lim)await FX.del(r.id)}catch(e){}}
 
 const GLAB={'6061':'Fournitures non stockables (eau, énergie)','6063':'Fournitures d’entretien et de petit équipement','6064':'Fournitures administratives','6132':'Locations immobilières','6135':'Locations mobilières','615':'Entretien et réparations','616':'Primes d’assurances','6226':'Honoraires','6231':'Annonces et insertions','6241':'Transports sur achats','6251':'Voyages et déplacements','6256':'Missions','6261':'Frais postaux','6262':'Frais de télécommunications','627':'Services bancaires et assimilés','6156':'Maintenance','6281':'Cotisations','6333':'Formation professionnelle continue','607':'Achats de marchandises','604':'Achats d’études et prestations de services'};
+/* Robot comptable (robot.js) : données du dossier transmises au raisonnement, toutes sur cet appareil */
+const RB=window.Robot||null;
+const rbMain=(e,r)=>e.lines.filter(l=>r.test(l[0])).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2]))[0];
+function rbEx(vente){const o=S.robot.ex.filter(x=>!!x.v===vente&&AM.has(x.a));if(S.sample)return o;
+  for(const e of S.entries.slice(-600)){if(!e.src&&!/^(AN|RB|OD)$/.test(e.j)){const l=rbMain(e,vente?/^7/:/^6/),m=l&&RB.mots(e.lib);if(m&&m.length)o.push({m,a:l[0],t:e.lib.slice(0,40)})}}return o}
+function rbCtx(){return {siren:S.siren,company:S.company,tiers:S.tiers,franchise:S.robot.franchise,exemples:rbEx(false),exemplesVente:rbEx(true),
+  refsVente:S.sample?[]:S.entries.filter(e=>e.j==='VT'&&e.ref).slice(-50).map(e=>e.ref),fin:d=>fyOf(d)?.e||'',
+  histo:n=>{const k=FX.norm(n).trim();return k.length<4?[]:S.entries.filter(e=>FX.norm(e.lib).includes(k)&&e.lines.some(l=>/^40/.test(l[0])&&l[2])).map(e=>e.lines.reduce((s,l)=>s+(/^40/.test(l[0])?l[2]:0),0))}}}
+/* Compte du dossier correspondant à un compte du PCG : le détaillé s'il est utilisé, sinon le compte général dont vous avez l'habitude */
+function rbCpt(n){if(AM.has(n)&&!RB.LAB[n])return n;const u=useCount();if(!u[n]&&!detailed(n,u).length&&n.length>3&&/^6/.test(n)){const g=n.slice(0,3);if(u[g])return g}return pref(n,GLAB[n]||RB.LAB[n])}
+function rbWhy(k){const i=k&&k.f&&k.f.ia;if(!i||!i.why.length||k.type!==k.f.type)return '';return `<details open style="margin:6px 0 10px"><summary class="mu" style="cursor:pointer">Raisonnement du robot · confiance ${i.conf}</summary><ul style="margin:6px 0 0;padding-left:20px;font-size:14px">${i.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`}
+/* Onglet Robot : questions en français sur la comptabilité du dossier */
+function rbAsk(q){q=String(q||'').trim().slice(0,300);if(!q||!RB)return;const T=totals(inY),r=RB.repondre(q,{E:S.entries,lab:a=>lab(a)||RB.LAB[a]||'',solde:p=>sp(T,p),fy:FY(),fyLab:'exercice '+YL(),exemples:rbEx(false)});
+  ui.chat=[...(ui.chat||[]),{q,r}].slice(-20);ui.chatD=DOS.cur;render();const e=$('#rb-q');if(e){e.focus();e.scrollIntoView({block:'nearest'})}}
+function rbDraft(x){const L=RB.lignes(x.f,x.type,{acc:x.acc?rbCpt(x.acc):''});ui.edit=null;ui.inv=null;ui.draft={...blank(),j:x.type==='vente'?'VT':'AC',lib:x.lib,lines:L.map(([a,d,c])=>({a:a&&(a===x.acc||RB.LAB[a]||a==='401'||a==='411')?rbCpt(a):a,d:d?inp(d):'',c:c?inp(c):''}))};if(x.date&&fyOf(x.date)&&x.date>S.lock)ui.draft.date=x.date;go('saisie')}
 /* File d'attente des factures déposées (par dossier, conservée sur l'appareil) */
 const QK=()=>'compta-invq:'+DOS.cur;
 function invQ(){if(ui.invQd!==DOS.cur){ui.invQd=DOS.cur;try{ui.invQL=JSON.parse(localStorage.getItem(QK())||'[]')}catch(e){ui.invQL=[]}ui.inv=null}return ui.invQL}
@@ -937,7 +963,7 @@ async function invRun(){
   if(invRunning||!FX)return;invRunning=true;
   try{for(;;){const Q=invQ(),k=Q.find(x=>x.st==='lecture');if(!k)break;const dos=DOS.cur;
     const st=t=>{const e=$('#invst');if(e)e.textContent=(Q.indexOf(k)+1)+'/'+Q.length+' · '+k.meta.name+' : '+t};st('lecture…');
-    let f;try{const r=await FX.get(k.id);if(!r)throw new Error('fichier absent de cet appareil');const t=await FX.readText(r,st);f=FX.parse(t.lines,{siren:S.siren,company:S.company,tiers:S.tiers});f.how=t.how;f.guess=FX.guess(t.lines);if(!t.lines.length)f.notes.unshift('Aucun texte lisible : complétez l’écriture à la main')}
+    let f;try{const r=await FX.get(k.id);if(!r)throw new Error('fichier absent de cet appareil');const t=await FX.readText(r,st);f=RB?RB.analyser(t,rbCtx()):FX.parse(t.lines,{siren:S.siren,company:S.company,tiers:S.tiers});f.how=f.how||t.how;if(!RB)f.guess=FX.guess(t.lines);if(!t.lines.length)f.notes.unshift('Aucun texte lisible : complétez l’écriture à la main')}
     catch(e){f={notes:['Lecture impossible ('+(e.message||e)+') : complétez l’écriture à la main'],type:'achat',how:'none'}}
     if(DOS.cur!==dos)break;
     k.f=f;k.type=f.type||'achat';k.st='prête';invQKeep();
@@ -950,20 +976,21 @@ function invOpen(k){ui.inv=k;ui.pvI=0;invApply()}
 function invDraft(k){
   const f=k.f,achat=k.type==='achat',m=f.match&&(f.match.type||'achat')===k.type?f.match:null,amt=c=>c!=null?(inp(c)||'0,00'):'';
   const ta=m&&AM.has(m.ta)?m.ta:pref(achat?'401':'411');let acc='',src='';
-  if(m&&AM.has(m.acc)){acc=m.acc;src='mémoire'}else if(achat&&f.guess){acc=pref(f.guess,GLAB[f.guess]);src='contenu'}else if(!achat){acc=pref('706');src='défaut'}
+  if(m&&AM.has(m.acc)&&!(f.ia&&f.ia.acc&&f.ia.acc!==m.acc)){acc=m.acc;src='mémoire'}else if(f.ia&&k.type===f.type){if(f.ia.acc){acc=rbCpt(f.ia.acc);src=f.ia.src||'contenu'}}else if(achat&&f.guess){acc=pref(f.guess,GLAB[f.guess]);src='contenu'}else if(!achat){acc=pref('706');src='défaut'}
   const tv=f.tva?pref(achat?'44566':'44571'):'',ht=f.ht!=null?f.ht:f.ttc;
   const L=achat?[{a:acc,d:amt(ht),c:''},...(f.tva?[{a:tv,d:amt(f.tva),c:''}]:[]),{a:ta,d:'',c:amt(f.ttc)}]:[{a:ta,d:amt(f.ttc),c:''},{a:acc,d:'',c:amt(ht)},...(f.tva?[{a:tv,d:'',c:amt(f.tva)}]:[])];
+  let RL=null;if(f.ia&&RB){const x=RB.lignes(f,k.type,{acc});if(x)RL=x.map(([a,d,c])=>{let n=a;if(a!==acc)n=a==='401'&&/^40[1-3]/.test(ta)||a==='411'&&/^41/.test(ta)?ta:rbCpt(a);return {a:n,d:d?inp(d):'',c:c?inp(c):''}})}
   const okD=f.date&&f.date>S.lock&&fyOf(f.date);k.acc=acc;k.src=src;k.dateOut=f.date&&!okD;
-  return {date:okD?f.date:blank().date,pd:f.date||'',j:m&&m.j&&S.journals[m.j]?m.j:(achat?'AC':'VT'),ref:f.num||'',lib:((f.name||(achat?'Fournisseur':'Client'))+(f.num?' - Facture '+f.num:'')).slice(0,80),lines:L,pj:[k.meta]};
+  return {date:okD?f.date:blank().date,pd:f.date||'',j:m&&m.j&&S.journals[m.j]?m.j:(achat?'AC':'VT'),ref:f.num||'',lib:((f.name||(achat?'Fournisseur':'Client'))+(f.num?(f.ia&&f.ia.avoir?' - Avoir ':' - Facture ')+f.num:'')).slice(0,80),lines:RL||L,pj:[k.meta]};
 }
 /* Déjà saisie ? même numéro de facture, même montant TTC, dans les écritures ou plus haut dans la liste */
 const invSame=(k,x)=>x.f&&x.f.num&&FX.norm(x.f.num)===FX.norm(k.f.num)&&x.f.ttc===k.f.ttc;
 const invDupQ=k=>{const Q=invQ(),i=Q.indexOf(k);return !!(k.f&&k.f.num&&Q.slice(0,i<0?0:i).some(x=>invSame(k,x)))};
 const invDup=k=>!!(k.f&&k.f.num&&S.entries.some(e=>e.ref&&FX.norm(e.ref)===FX.norm(k.f.num)&&(k.f.ttc==null||e.lines.some(l=>l[1]===k.f.ttc||l[2]===k.f.ttc))));
 /* Ce qui manque pour enregistrer sans ouvrir la facture */
-function invMiss(k){if(k.st!=='prête')return ['lecture en cours'];const f=k.f,o=[];invDraft(k);
+function invMiss(k){if(k.st!=='prête')return ['lecture en cours'];const f=k.f,o=[];invDraft(k);if(f.ia&&f.ia.doc)o.push('pas une facture');
   if(f.ttc==null)o.push('montant');else if(f.ht==null||f.tva==null||f.ht+f.tva!==f.ttc)o.push('HT ou TVA');if(f.rate==='mixte')o.push('plusieurs taux de TVA');
-  if(!f.date)o.push('date');else if(k.dateOut)o.push('date hors exercice ouvert');if(!k.acc)o.push('compte');if(invDup(k))o.push('déjà saisie ?');else if(invDupQ(k))o.push('en double dans la liste');return o}
+  if(!f.date)o.push('date');else if(k.dateOut)o.push('date hors exercice ouvert');if(!k.acc)o.push('compte');else if(f.ia&&k.src!=='mémoire'&&(f.ia.conf!=='haute'||f.type!==k.type))o.push('compte à confirmer');if(invDup(k))o.push('déjà saisie ?');else if(invDupQ(k))o.push('en double dans la liste');return o}
 function invApply(){ui.draft=invDraft(ui.inv);ui.edit=null}
 /* Enregistre en une fois les factures complètes de la file */
 function invSaveAll(){
@@ -980,7 +1007,7 @@ function invQHTML(){
   const rows=Q.map((k,i)=>{const f=k.f||{},miss=invMiss(k),cur=k===ui.inv;
     return `<tr${cur?' class="g"':''}><td><span class="acc">${i+1}</span></td><td style="max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(k.meta.name)}">${esc(k.meta.name)}</td><td>${k.st==='lecture'?'<span class="mu">lecture…</span>':esc(f.name||'—')}</td><td class="n" style="text-align:left">${f.date?fd(f.date):''}</td><td class="n">${f.ttc!=null?num(f.ttc):''}</td><td>${k.acc?`<span class="acc">${esc(k.acc)}</span>`:''}</td><td>${k.st==='lecture'?'':cur?'<span class="vt">en cours</span>':miss.length?`<span class="vt" title="À compléter : ${esc(miss.join(', '))}">à compléter : ${esc(miss.join(', '))}</span>`:'<span class="vt ok">complète</span>'}</td><td><div class="acts" style="flex-wrap:nowrap">${k.st==='prête'&&!cur?`<button type="button" class="sm" data-act="invPick" data-id="${k.id}">Traiter</button>`:''}<button type="button" class="sm" data-act="invSee" data-id="${k.id}">Voir</button><button type="button" class="sm" data-act="invRm" data-id="${k.id}" aria-label="Retirer ${esc(k.meta.name)}">Retirer</button></div></td></tr>`}).join('');
   const ok=Q.filter(k=>!invMiss(k).length).length,wait=Q.filter(k=>k.st==='lecture').length;
-  return `<div id="invq" style="margin-top:14px"><div class="inv-h" style="align-items:center"><h3 style="margin:0">Factures déposées : ${Q.length}${wait?` <span class="mu" style="font-weight:400">(${wait} en lecture)</span>`:''}</h3><div class="acts">${ok?`<button type="button" class="sm pri" data-act="invAll">Enregistrer les ${ok>1?ok+' factures complètes':'la facture complète'}</button>`:''}<button type="button" class="sm" data-act="invClear">Vider la liste</button></div></div>
+  return `<div id="invq" style="margin-top:14px"><div class="inv-h" style="align-items:center"><h3 style="margin:0">Factures déposées : ${Q.length}${wait?` <span class="mu" style="font-weight:400">(${wait} en lecture)</span>`:''}</h3><div class="acts">${ok?`<button type="button" class="sm pri" data-act="invAll">Enregistrer ${ok>1?'les '+ok+' factures complètes':'la facture complète'}</button>`:''}<button type="button" class="sm" data-act="invClear">Vider la liste</button></div></div>
 <div class="scroll" style="margin-top:8px"><table><thead><tr><th>#</th><th>Fichier</th><th>Tiers</th><th>Date</th><th class="n">TTC</th><th>Compte</th><th>État</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="note" style="margin:6px 0 0">« Complète » : montants cohérents, date dans un exercice ouvert, compte connu et numéro pas encore saisi. Les écritures enregistrées en une fois restent au brouillard, modifiables depuis le Journal.</p></div>`;
 }
@@ -990,11 +1017,14 @@ function invLearn(e,k){
   const kw=FX.norm(f.name||'').replace(/[^a-z ]/g,' ').replace(/\b(sas|sasu|sarl|eurl|sa|sci|snc|et|de|la|le|les)\b/g,' ').replace(/\s+/g,' ').trim();
   const rec={n:f.name||e.lib,siren:f.siren||'',tva:f.tvaNum||'',kw:kw.length>=4?kw:'',acc:main[0],ta:ti[0],j:e.j,type:k.type};
   const m=S.tiers.find(t=>(rec.siren&&t.siren===rec.siren)||(rec.tva&&t.tva===rec.tva)||(rec.kw&&t.kw===rec.kw));
-  if(m)Object.assign(m,rec,{siren:rec.siren||m.siren,tva:rec.tva||m.tva,kw:rec.kw||m.kw});else if(rec.siren||rec.tva||rec.kw)S.tiers.push(rec);
+  let t=m;if(m)Object.assign(m,rec,{siren:rec.siren||m.siren,tva:rec.tva||m.tva,kw:rec.kw||m.kw});else if(rec.siren||rec.tva||rec.kw)S.tiers.push(t=rec);
+  /* Le robot retient l'exemple et l'applique aux factures du même tiers encore en attente */
+  if(f.tok&&f.tok.length)S.robot.ex=[...S.robot.ex,{m:f.tok,a:main[0],t:(f.name||e.lib).slice(0,40),v:achat?0:1}].slice(-400);
+  if(t&&/^[67]/.test(t.acc))for(const x of invQ())if(x!==k&&x.f&&!x.f.match&&x.type===k.type&&((t.siren&&x.f.siren===t.siren)||(t.kw&&RB&&RB.cle(x.f.name||'')===t.kw))){x.f.match=t;const i=x.f.ia;if(i&&!i.L&&!/^2/.test(i.acc)){i.acc=t.acc;i.src='mémoire';i.conf='haute';i.why.push('Compte '+t.acc+' choisi à l’instant pour '+t.n)}}
 }
 function splitView(d){
   const k=ui.inv,Q=invQ(),ready=Q.filter(x=>x.st==='prête'),pos=k?Q.indexOf(k)+1:0,list=k?[k.meta]:(d.pj||[]),pi=Math.min(ui.pvI||0,list.length-1),m=list[pi];
-  const head=k?`<div class="head"><div><h2>Facture ${pos} sur ${Q.length}</h2><p>${esc(k.meta.name)} · lue par ${k.f.how==='pdf'?'le texte du PDF':k.f.how==='ocr'?'reconnaissance de texte':'—'}. Vérifiez à gauche en regardant la facture à droite.</p></div>
+  const head=k?`<div class="head"><div><h2>Facture ${pos} sur ${Q.length}</h2><p>${esc(k.meta.name)} · lue par ${k.f.how==='xml'?'les données électroniques jointes':k.f.how==='pdf'?'le texte du PDF':k.f.how==='ocr'?'reconnaissance de texte':'—'}. Vérifiez à gauche en regardant la facture à droite.</p></div>
 <div class="acts"><button type="button" class="sm${k.type==='achat'?' pri':''}" data-act="invType" data-t="achat" aria-pressed="${k.type==='achat'}">Achat</button><button type="button" class="sm${k.type==='vente'?' pri':''}" data-act="invType" data-t="vente" aria-pressed="${k.type==='vente'}">Vente</button>${ready.length>1?'<button type="button" class="sm" data-act="invPrev">Précédente</button><button type="button" class="sm" data-act="invSkip">Suivante</button>':''}<button type="button" class="sm" data-act="invDrop">Retirer la facture</button></div></div>`
     :`<div class="head"><div><h2>${ui.edit?'Modifier l’écriture':'Nouvelle écriture'}</h2><p>Justificatif affiché à droite.</p></div></div>`;
   return `${head}<div class="split"><div class="split-l">${k?invChkHTML():''}${formHTML(d)}${k||Q.length?invZone():''}</div>
@@ -1015,21 +1045,22 @@ function invChk(){
   const li=d.lines.findIndex(l=>achat?/^[62]/.test(l.a.trim())||(!l.a.trim()&&toC(l.d)):(/^7/.test(l.a.trim())||(!l.a.trim()&&toC(l.c)))),la=li>=0?d.lines[li].a.trim():'';
   if(li<0||!la)add('no',(achat?'Compte de charge':'Compte de produit')+' à choisir'+(achat?' : il sera mémorisé pour ce fournisseur':''),'li'+(li<0?0:li));
   else if(!AM.has(la))add('no','Compte '+la+' absent du plan : indiquez son intitulé sous le numéro puis « Créer le compte »','li'+li);
-  else if(k.src==='contenu'&&la===k.acc)add('warn','Compte '+la+' '+lab(la)+' deviné d’après la facture : vérifiez-le (il sera mémorisé)','li'+li);
+  else if((k.src==='contenu'||k.src==='appris')&&la===k.acc&&!(f.ia&&f.ia.conf==='haute'))add('warn','Compte '+la+' '+lab(la)+' proposé par le robot : vérifiez-le (il sera mémorisé)','li'+li);
   else add('ok','Compte : '+la+' '+lab(la)+(k.src==='mémoire'&&la===k.acc?' (mémorisé pour ce tiers)':''));
   let D=0,C=0;for(const l of d.lines){D+=toC(l.d);C+=toC(l.c)}
   if(f.ttc==null)add('no','Montant non lu : saisissez les montants');
   else if(D!==C)add('no','Écriture déséquilibrée : écart de '+eur(Math.abs(D-C)));
-  else if(D!==f.ttc)add('warn','Total '+eur(D)+' différent du TTC lu sur la facture ('+eur(f.ttc)+')');
+  else if(D!==f.ttc+(f.ia&&f.ia.regime&&achat?f.ia.auto:0))add('warn','Total '+eur(D)+' différent du TTC lu sur la facture ('+eur(f.ttc)+')');
   else add('ok','Montants : HT '+(f.ht!=null?eur(f.ht):'—')+' · TVA '+(f.tva!=null?eur(f.tva):'—')+' · TTC '+eur(f.ttc));
   if(f.ttc!=null&&(f.ht==null||f.tva==null||f.ht+f.tva!==f.ttc))add('warn','HT et TVA non trouvés de façon sûre : vérifiez-les sur la facture');
   if(f.rate==='mixte')add('warn','Plusieurs taux de TVA sur la facture : vérifiez le montant de TVA');
+  if(f.ia&&k.type===f.type)for(const a of f.ia.alerte)add(f.ia.doc&&a===f.ia.alerte[0]?'no':'warn',a);
   if(invDup(k))add('no','Facture peut-être déjà saisie (même n° et même montant)');else if(invDupQ(k))add('warn','Même facture déposée deux fois dans la liste');
   for(const n of f.notes||[])if(!/date non|numero de facture non|ht et tva non|aucun texte/i.test(FX.norm(n)))add('warn',n);
   return o;
 }
 function invChkHTML(){const L=invChk(),n=L.filter(x=>x.c!=='ok').length;
-  return `<div class="panel" id="invchk" style="padding-top:12px;padding-bottom:4px"><h3 style="margin:0 0 6px">${n?`À vérifier ou compléter : ${n}`:'Tout est renseigné'}</h3><ul class="chk live">${L.map(x=>`<li class="${x.c==='ok'?'':x.c}">${esc(x.t)}</li>`).join('')}</ul></div>`}
+  return `<div class="panel" id="invchk" style="padding-top:12px;padding-bottom:4px"><h3 style="margin:0 0 6px">${n?`À vérifier ou compléter : ${n}`:'Tout est renseigné'}</h3><ul class="chk live">${L.map(x=>`<li class="${x.c==='ok'?'':x.c}">${esc(x.t)}</li>`).join('')}</ul>${rbWhy(ui.inv)}</div>`}
 function invChkUI(){
   if(!ui.inv)return;const e=$('#invchk');if(e)e.outerHTML=invChkHTML();
   const miss=new Set(invChk().filter(x=>x.c!=='ok'&&x.fld).map(x=>x.fld));
@@ -1132,6 +1163,8 @@ const ACT={
   invRm(b){const k=invQ().find(x=>x.id===b.dataset.id);if(!k)return;ui.invQL=invQ().filter(x=>x!==k);invQKeep();if(ui.inv===k){ui.inv=null;ui.draft=blank();invNext()}render();pjForget(k.meta)},
   invClear(){const Q=invQ();if(!Q.length||!confirm('Retirer les '+Q.length+' factures de la liste ? Les fichiers non rattachés à une écriture seront supprimés de cet appareil.'))return;ui.invQL=[];invQKeep();if(ui.inv){ui.inv=null;ui.draft=blank()}render();Q.forEach(k=>pjForget(k.meta))},
   invAll(){invSaveAll()},
+  rbX(b){rbAsk(b.textContent)},rbGo(b){const c=(ui.chat||[])[+b.dataset.i];if(!c||!c.r.ecriture)return;if(!draftEmpty()&&!confirm('Remplacer l’écriture en cours de saisie ?'))return;rbDraft(c.r.ecriture)},
+  rbOubli(){if(!confirm('Oublier les factures retenues par le robot ? Vos écritures et vos tiers ne changent pas.'))return;S.robot.ex=[];commit('Le robot a oublié les factures retenues.')},
   invView(){if(ui.inv){ui.pjv={list:[ui.inv.meta],i:0};render()}},
   pjView(b){const c=b.dataset.ctx,list=c==='draft'?ui.draft&&ui.draft.pj:(S.entries.find(e=>'e'+e.id===c)||{}).pj;if(!list||!list.length)return;ui.pjv={list,i:+b.dataset.i||0};render()},
   pjNav(b){if(!ui.pjv)return;ui.pjv.i=Math.max(0,Math.min(ui.pjv.list.length-1,ui.pjv.i+ +b.dataset.d));render()},
@@ -1176,7 +1209,7 @@ const ACT={
   syRemote(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;adopt(c);ui.flash='Version en ligne chargée.';render()},
   syLocal(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;SY.sha=c.sha;SY.dirty=true;syKeep();push();ui.flash='Version de cet appareil envoyée en ligne.';render()},
   clear(){ui.clr=true;render()},clearNo(){ui.clr=false;render()},
-  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
+  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.robot.ex=[];S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
 };
 function submitEntry(){
   const d=ui.draft,err=t=>{$('#err').textContent=t};
@@ -1237,6 +1270,7 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='invf'&&t.files.length){const f=[...t.files];t.value='';invFiles(f)}
   else if(t.id==='pjf'&&t.files[0]){const f=t.files[0];t.value='';try{const r=await pjStore(f);const d=ui.draft||(ui.draft=blank());d.pj=[...(d.pj||[]),pjMeta(r)];render()}catch(er){$('#err').textContent='Justificatif non joint : '+(er.message||er)+'.'}}
   else if(t.id==='pja'&&t.files[0]){const f=t.files[0];t.value='';const e=S.entries.find(x=>x.id===ui.pjFor);if(!e)return;try{const r=await pjStore(f);e.pj=[...(e.pj||[]),pjMeta(r)];commit('Justificatif joint à l’écriture « '+e.lib+' ».');pjSyncSoon()}catch(er){ui.flash='Justificatif non joint : '+(er.message||er)+'.';render()}}
+  else if(t.id==='rb-fr'){S.robot.franchise=t.checked;save()}
   else if(t.id==='yr'){S.year=t.value;ui.draft=null;commit('')}
   else if(t.id==='dos'){const v=t.value;if(v==='__new'||v==='__list'){ui.dosNew=v==='__new';t.value=DOS.cur;if(location.hash!=='#dossiers')location.hash='dossiers';else render();setTimeout(()=>$('#dn-n')?.focus(),50)}else dosOpen(v)}
   else if(t.id==='a-t')opChange();
@@ -1256,6 +1290,7 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='imp'&&t.files[0]){try{const o=JSON.parse(await readText(t.files[0]));if(!o||!Array.isArray(o.entries)||!Array.isArray(o.accounts))throw 0;S=migrate(o);commit('Sauvegarde importée : '+S.entries.length+' écritures, '+S.assets.length+' immobilisations.')}catch(x){$('#imperr').textContent='Fichier de sauvegarde invalide.'}}});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='ef')submitEntry();
+  else if(f.id==='rbf')rbAsk($('#rb-q').value);
   else if(f.id==='afff')submitAff();
   else if(f.id==='dnf')dosNew();
   else if(f.id==='syf'){const repo=$('#sy-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),tok=$('#sy-t').value.trim();

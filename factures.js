@@ -52,14 +52,16 @@ async function prep(src){
 }
 async function ocr(src,onp){src=await prep(src).catch(()=>src);const w=await ocrWorker(onp);const r=await w.recognize(src);return r.data.text.split('\n').map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim())}
 async function renderPage(page,scale){const v=page.getViewport({scale}),c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await page.render({canvasContext:g,viewport:v}).promise;return c}
+/* Facture électronique (Factur-X) : données exactes jointes au PDF */
+async function xmlJoint(pdf){try{const a=await pdf.getAttachments();for(const k in a||{})if(/(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(a[k].filename||k))return new TextDecoder().decode(a[k].content)}catch(e){}return ''}
 /* Texte d'un justificatif : texte du PDF, sinon reconnaissance de texte (scan, photo) */
 async function readText(rec,onp){
   if(rec.type==='application/pdf'){
-    onp&&onp('Lecture du PDF…');const pdf=await pdfDoc(rec.buf),n=Math.min(pdf.numPages,4);let lines=[];
+    onp&&onp('Lecture du PDF…');const pdf=await pdfDoc(rec.buf),xml=await xmlJoint(pdf),n=Math.min(pdf.numPages,4);let lines=[];
     for(let p=1;p<=n;p++)lines=lines.concat(await pageLines(await pdf.getPage(p)));
-    if(lines.join('').replace(/\s/g,'').length>=40)return {lines,how:'pdf',pages:pdf.numPages};
+    if(lines.join('').replace(/\s/g,'').length>=40)return {lines,xml,how:'pdf',pages:pdf.numPages};
     lines=[];for(let p=1;p<=Math.min(pdf.numPages,2);p++){onp&&onp('PDF scanné : reconnaissance du texte, page '+p+'…');lines=lines.concat(await ocr(await (async()=>{const pg=await pdf.getPage(p);return renderPage(pg,Math.min(4,2000/pg.getViewport({scale:1}).width))})(),onp))}
-    return {lines,how:'ocr',pages:pdf.numPages};
+    return {lines,xml,how:'ocr',pages:pdf.numPages};
   }
   if(/^image\//.test(rec.type)){const b=new Blob([rec.buf],{type:rec.type});return {lines:await ocr(b,onp),how:'ocr',pages:1}}
   return {lines:[],how:'none',pages:0};
@@ -131,7 +133,7 @@ function parse(lines,ctx){
   /* Nom du tiers */
   if(out.match)out.name=out.match.n;
   else if(out.type==='vente'){for(let i=0;i<L.length;i++){const m=/^(?:client|facture a|facturee? a|destinataire|adresse de facturation)\s*:?\s*(.*)$/.exec(N[i].trim());if(m){const v=m[1]?L[i].trim().slice(L[i].trim().length-m[1].length):(L[i+1]||'');if(v.trim()){out.name=v.trim().replace(/\s{2,}.*/,'');break}}}}
-  else{const bad=/facture|invoice|avoir|devis|date|page|n°|\btel\b|\bfax\b|@|www\.|http|siret|siren|rcs|tva|capital|adresse|client|^\d|total|montant|bon de|commande|^[^a-z]*$/;
+  else{const bad=/facture|invoice|avoir|devis|date|page|n°|\btel\b|\bfax\b|@|www\.|http|siret|siren|rcs|tva|capital|adresse|client|^\d|total|montant|bon de|commande|^note d|honoraires$|quittance|^[^a-z]*$/;
     const ownN=norm(ctx.company||'');
     const kw=/^(facture|invoice|avoir|devis|note d'honoraires|recu|ticket)\b\s*|\s*\b(facture|invoice|avoir|devis)$/i;
     const C=[];for(let i=0;i<Math.min(L.length,10);i++)for(const seg of L[i].trim().split(/\s{3,}/)){const raw=seg.replace(kw,'').replace(kw,'').trim().replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9).]+$/g,''),n=norm(raw);
