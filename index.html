@@ -567,12 +567,12 @@ ${FX?`<div class="chips">${pjChips(d.pj,'draft')}<label class="btn sm" for="pjf"
 V.robot=()=>{
   if(!RB)return '<p class="empty">Le robot n’a pas pu être chargé.</p>';if(ui.chatD!==DOS.cur)ui.chat=[];const C=ui.chat||[],n=S.robot.ex.length,ti=S.tiers.length;
   const X=['Quelle est ma trésorerie ?','Combien de TVA à reverser ?','Principales charges','Dans quel compte passer une assurance ?','Passe le loyer 1200 € TTC, bailleur SCI des Quais'];
-  return `<div class="head"><div><h2>Robot comptable</h2><p>Il prépare l’écriture de chaque facture déposée, explique son choix et retient vos corrections. Il fonctionne sur cet appareil : ni abonnement, ni envoi à un service d’IA.</p></div><a class="btn pri" href="#saisie">Déposer des factures</a></div>
-<div class="cols wide"><div class="panel"><h3>Posez une question</h3><div aria-live="polite">${C.map((c,i)=>`<div style="margin:0 0 16px"><p class="mu" style="margin:0 0 4px">${esc(c.q)}</p><p style="margin:0">${esc(c.r.t)}</p>${c.r.l?`<table style="margin-top:6px"><tbody>${c.r.l.map(([a,b])=>`<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td></tr>`).join('')}</tbody></table>`:''}${c.r.ecriture?`<div class="acts" style="margin-top:8px"><button type="button" class="sm pri" data-act="rbGo" data-i="${i}">Ouvrir l’écriture dans la saisie</button></div>`:''}</div>`).join('')}</div>
+  return `<div class="head"><div><h2>Robot comptable</h2><p>Il prépare l’écriture de chaque facture déposée, explique son choix et retient vos corrections. Il fonctionne sur cet appareil : ni abonnement, ni envoi à un service d’IA. Pour le reste, <a href="#robot" data-act="clTop" style="color:var(--tl)">demandez à Claude</a>.</p></div><a class="btn pri" href="#saisie">Déposer des factures</a></div>
+<div class="cols wide"><div class="panel"><h3>Posez une question</h3><div aria-live="polite">${C.map((c,i)=>`<div style="margin:0 0 16px"><p class="mu" style="margin:0 0 4px">${esc(c.q)}</p><p style="margin:0">${esc(c.r.t)}</p>${c.r.l?`<table style="margin-top:6px"><tbody>${c.r.l.map(([a,b])=>`<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td></tr>`).join('')}</tbody></table>`:''}${c.r.ecriture?`<div class="acts" style="margin-top:8px"><button type="button" class="sm pri" data-act="rbGo" data-i="${i}">Ouvrir l’écriture dans la saisie</button></div>`:''}${c.r.ecriture?'':`<div class="acts" style="margin-top:8px"><button type="button" class="sm" data-act="clAsk" data-i="${i}">Poser la question à Claude</button></div>`}</div>`).join('')}</div>
 <form id="rbf" class="acts"><input id="rb-q" aria-label="Votre question" autocomplete="off" placeholder="Combien ai-je dépensé en assurance ?" style="flex:1 1 14em;width:auto"><button class="pri" type="submit">Demander</button></form>
 <div class="chips">${X.map(x=>`<button type="button" class="sm" style="white-space:normal;text-align:left" data-act="rbX">${esc(x)}</button>`).join('')}</div></div>
 <div class="panel"><h3>Ce qu’il a appris</h3><p style="margin-top:0">${ti} tiers et ${n} facture${n>1?'s':''} retenue${n>1?'s':''} dans ce dossier.</p><p class="note">Il suit des règles comptables et vos habitudes : ce n’est pas une IA conversationnelle. Les écritures restent au brouillard, à vérifier.</p>
-<label class="ck"><input type="checkbox" id="rb-fr"${S.robot.franchise?' checked':''}>Société en franchise de TVA (ne récupère pas la TVA)</label>${n?'<div class="acts" style="margin-top:12px"><button type="button" class="sm" data-act="rbOubli">Oublier les factures retenues</button></div>':''}</div></div>`;
+<label class="ck"><input type="checkbox" id="rb-fr"${S.robot.franchise?' checked':''}>Société en franchise de TVA (ne récupère pas la TVA)</label>${n?'<div class="acts" style="margin-top:12px"><button type="button" class="sm" data-act="rbOubli">Oublier les factures retenues</button></div>':''}</div></div>${clHTML()}`;
 };
 V.saisie=()=>{
   const d=ui.draft||(ui.draft=blank());if(FX)invQ();
@@ -946,6 +946,43 @@ function rbWhy(k){const i=k&&k.f&&k.f.ia;if(!i||!i.why.length||k.type!==k.f.type
 function rbAsk(q){q=String(q||'').trim().slice(0,300);if(!q||!RB)return;const T=totals(inY),r=RB.repondre(q,{E:S.entries,lab:a=>lab(a)||RB.LAB[a]||'',solde:p=>sp(T,p),fy:FY(),fyLab:'exercice '+YL(),exemples:rbEx(false)});
   ui.chat=[...(ui.chat||[]),{q,r}].slice(-20);ui.chatD=DOS.cur;render();const e=$('#rb-q');if(e){e.focus();e.scrollIntoView({block:'nearest'})}}
 function rbDraft(x){const L=RB.lignes(x.f,x.type,{acc:x.acc?rbCpt(x.acc):''});ui.edit=null;ui.inv=null;ui.draft={...blank(),j:x.type==='vente'?'VT':'AC',lib:x.lib,lines:L.map(([a,d,c])=>({a:a&&(a===x.acc||RB.LAB[a]||a==='401'||a==='411')?rbCpt(a):a,d:d?inp(d):'',c:c?inp(c):''}))};if(x.date&&fyOf(x.date)&&x.date>S.lock)ui.draft.date=x.date;go('saisie')}
+/* Demander à Claude, sans API : la question est préparée ici, puis ouverte dans le compte Claude de l'utilisateur, qui l'envoie lui-même.
+   Le logiciel ne se connecte pas à Claude et ne voit ni identifiant ni conversation : la réponse revient par copier-coller. */
+const CLP='https://claude.ai/artifact/GiLWUNVxr1q2D4Afk2arAg';/* page « Assistant comptable PCG », privée */
+const cl=()=>{if(!ui.cl||ui.cl.dos!==DOS.cur)ui.cl={dos:DOS.cur,q:'',bal:false,ecr:false,rep:'',msg:''};return ui.cl};
+function clText(page){
+  const c=cl(),n=v=>(v/100).toFixed(2),q=c.q.trim(),P=['Tu es un assistant comptable français (plan comptable général). Réponds en français, simplement, et signale ce qui est à vérifier.'];
+  if(c.bal){const m=totals(inY);P.push('Balance, exercice du '+fd(FY().s)+' au '+fd(FY().e)+' (compte ; intitulé ; solde débiteur positif, créditeur négatif) :\n'+[...m].sort((a,b)=>a[0]<b[0]?-1:1).map(([a,v])=>a+' ; '+lab(a)+' ; '+n(v.d-v.c)).join('\n'))}
+  if(c.ecr){const E=S.entries.filter(inY).slice(-40);P.push(E.length+' dernières écritures (date ; journal ; pièce ; libellé ; lignes compte débit/crédit) :\n'+E.map(e=>[e.date,e.j,e.ref,e.lib,e.lines.map(([a,d,k])=>a+' '+(d?'D '+n(d):'C '+n(k))).join(', ')].join(' ; ')).join('\n'))}
+  if(!page)P.push('Si ma demande appelle une écriture, termine par un bloc de code JSON de cette forme, équilibré, en euros : {"date":"AAAA-MM-JJ","journal":"AC","piece":"","libelle":"","lignes":[{"compte":"606","debit":0,"credit":0}]}. Journaux : '+Object.keys(S.journals).join(', ')+'.');
+  P.push('Ma demande : '+q);return P.join('\n\n')}
+function clCopy(t){const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();return ok}
+function clOpen(page){
+  const c=cl();if(!c.q.trim()){c.msg='Écrivez d’abord votre question.';render();$('#cl-q')?.focus();return}
+  const t=clText(page),ok=clCopy(t),enc=encodeURIComponent(t),pre=!page&&!c.bal&&!c.ecr&&enc.length<6000;
+  /* Les chiffres ne passent jamais dans l'adresse, qui reste dans l'historique du navigateur : seulement par le presse-papiers */
+  window.open(page?CLP:'https://claude.ai/new'+(pre?'?q='+enc:''),'_blank','noopener');
+  c.msg=(pre?'Claude est ouvert dans un autre onglet avec votre question : envoyez-la. Si elle n’apparaît pas, collez-la.':page?'Votre page est ouverte dans un autre onglet : collez la question, puis envoyez-la.':'Claude est ouvert dans un autre onglet : collez la question, puis envoyez-la.')+(ok?' Elle est déjà copiée.':' La copie automatique a échoué : ouvrez « Voir ce qui sera envoyé » et copiez le texte.');render()}
+/* Écriture contenue dans une réponse collée : cherchée, puis contrôlée avant d'aller dans la saisie */
+function clRead(t){
+  let last='';for(let i=t.indexOf('{');i>=0;i=t.indexOf('{',i+1)){let d=0,str=false;for(let k=i;k<t.length;k++){const h=t[k];if(str){if(h==='\\')k++;else if(h==='"')str=false}else if(h==='"')str=true;else if(h==='{')d++;else if(h==='}'&&!--d){let o;try{o=JSON.parse(t.slice(i,k+1))}catch(e){}if(o&&Array.isArray(o.lignes))last=o;break}}}
+  if(!last)return {err:'Aucune écriture trouvée. Copiez la réponse entière de Claude, bloc de code compris.'};
+  const am=v=>{const x=typeof v==='number'?Math.round(v*100):v==null||v===''?0:/^\s*[\d\s.,€]+$/.test(String(v))?toC(v):NaN;return Number.isSafeInteger(x)&&x>=0?x:NaN};
+  const L=last.lignes.slice(0,60).map(l=>[String(l&&l.compte||'').replace(/\s/g,''),am(l&&l.debit),am(l&&l.credit)]).filter(l=>l[0]||l[1]||l[2]);
+  if(L.length<2||L.some(l=>!/^[1-8]\d{2,7}$/.test(l[0])||isNaN(l[1])||isNaN(l[2])||(l[1]&&l[2])||(!l[1]&&!l[2])))return {err:'L’écriture trouvée est incomplète ou contient un compte ou un montant invalide.'};
+  const e=L.reduce((x,l)=>x+l[1]-l[2],0);if(e)return {err:'L’écriture trouvée est déséquilibrée de '+eur(Math.abs(e))+' : demandez à Claude de la corriger.'};
+  return {L,date:okDate(last.date)?last.date:'',j:S.journals[last.journal]?last.journal:'OD',ref:String(last.piece||'').slice(0,40),lib:String(last.libelle||'').slice(0,80)}}
+function clUse(){const c=cl(),x=clRead(c.rep);if(x.err){c.msg=x.err;return render()}
+  if(!draftEmpty()&&!confirm('Remplacer l’écriture en cours de saisie ?'))return;
+  const ok=x.date&&fyOf(x.date)&&x.date>S.lock;ui.edit=null;ui.inv=null;ui.draft={...blank(),j:x.j,ref:x.ref,lib:x.lib,pd:x.date,lines:x.L.map(([a,d,k])=>({a,d:d?inp(d):'',c:k?inp(k):''}))};if(ok)ui.draft.date=x.date;
+  c.rep='';c.msg='';ui.flash='Écriture proposée par Claude : vérifiez les comptes, la TVA et la date avant d’enregistrer.'+(x.date&&!ok?' La date '+fd(x.date)+' est hors des périodes ouvertes.':'');ui.keep=ui.flash;go('saisie')}
+const clHTML=()=>{const c=cl();return `<div class="panel" id="claude" style="margin-top:20px"><h3>Demander à Claude</h3><p class="note" style="margin-top:0">Pour les questions que le robot ne comprend pas. La question s’ouvre dans votre propre compte Claude, dans ses limites d’utilisation et sans API. Ce que vous envoyez est transmis à Anthropic.</p>
+<label for="cl-q">Votre question</label><textarea id="cl-q" style="min-height:90px;font-family:inherit;font-size:16px" placeholder="Comment comptabiliser un véhicule en crédit-bail ?">${esc(c.q)}</textarea>
+<div style="margin:12px 0;display:grid;gap:8px"><label class="ck"><input type="checkbox" id="cl-bal"${c.bal?' checked':''}>Joindre ma balance ${esc(YL())}</label><label class="ck"><input type="checkbox" id="cl-ecr"${c.ecr?' checked':''}>Joindre mes 40 dernières écritures (avec les noms des tiers)</label></div>
+<div class="acts"><button type="button" class="pri" data-act="clGo">Ouvrir dans Claude</button><button type="button" data-act="clPage">Ouvrir dans ma page comptable</button></div>
+<p class="note" id="cl-msg" role="status">${esc(c.msg)}</p>
+<details id="cl-d"><summary class="mu" style="cursor:pointer">Voir ce qui sera envoyé</summary><textarea id="cl-v" readonly aria-label="Texte envoyé à Claude" style="margin-top:8px">${esc(clText(false))}</textarea></details>
+<div style="margin-top:16px"><label for="cl-r">Réponse de Claude, pour en reprendre l’écriture</label><textarea id="cl-r" style="min-height:80px" placeholder="Collez ici la réponse entière">${esc(c.rep)}</textarea><div class="acts" style="margin-top:8px"><button type="button" data-act="clUse">Reprendre l’écriture dans la saisie</button></div></div></div>`};
 /* File d'attente des factures déposées (par dossier, conservée sur l'appareil) */
 const QK=()=>'compta-invq:'+DOS.cur;
 function invQ(){if(ui.invQd!==DOS.cur){ui.invQd=DOS.cur;try{ui.invQL=JSON.parse(localStorage.getItem(QK())||'[]')}catch(e){ui.invQL=[]}ui.inv=null}return ui.invQL}
@@ -1025,7 +1062,7 @@ function invLearn(e,k){
 function splitView(d){
   const k=ui.inv,Q=invQ(),ready=Q.filter(x=>x.st==='prête'),pos=k?Q.indexOf(k)+1:0,list=k?[k.meta]:(d.pj||[]),pi=Math.min(ui.pvI||0,list.length-1),m=list[pi];
   const head=k?`<div class="head"><div><h2>Facture ${pos} sur ${Q.length}</h2><p>${esc(k.meta.name)} · lue par ${k.f.how==='xml'?'les données électroniques jointes':k.f.how==='pdf'?'le texte du PDF':k.f.how==='ocr'?'reconnaissance de texte':'—'}. Vérifiez à gauche en regardant la facture à droite.</p></div>
-<div class="acts"><button type="button" class="sm${k.type==='achat'?' pri':''}" data-act="invType" data-t="achat" aria-pressed="${k.type==='achat'}">Achat</button><button type="button" class="sm${k.type==='vente'?' pri':''}" data-act="invType" data-t="vente" aria-pressed="${k.type==='vente'}">Vente</button>${ready.length>1?'<button type="button" class="sm" data-act="invPrev">Précédente</button><button type="button" class="sm" data-act="invSkip">Suivante</button>':''}<button type="button" class="sm" data-act="invDrop">Retirer la facture</button></div></div>`
+<div class="acts"><button type="button" class="sm${k.type==='achat'?' pri':''}" data-act="invType" data-t="achat" aria-pressed="${k.type==='achat'}">Achat</button><button type="button" class="sm${k.type==='vente'?' pri':''}" data-act="invType" data-t="vente" aria-pressed="${k.type==='vente'}">Vente</button>${ready.length>1?'<button type="button" class="sm" data-act="invPrev">Précédente</button><button type="button" class="sm" data-act="invSkip">Suivante</button>':''}<button type="button" class="sm" data-act="clInv">Demander à Claude</button><button type="button" class="sm" data-act="invDrop">Retirer la facture</button></div></div>`
     :`<div class="head"><div><h2>${ui.edit?'Modifier l’écriture':'Nouvelle écriture'}</h2><p>Justificatif affiché à droite.</p></div></div>`;
   return `${head}<div class="split"><div class="split-l">${k?invChkHTML():''}${formHTML(d)}${k||Q.length?invZone():''}</div>
 <aside class="split-r" aria-label="Justificatif"><div class="pv-bar"><b title="${esc(m.name)}">${esc(m.name)}</b>${list.length>1?`<button type="button" class="sm" data-act="pvI" data-d="-1" ${pi?'':'disabled'} aria-label="Justificatif précédent">‹</button><span class="mu">${pi+1}/${list.length}</span><button type="button" class="sm" data-act="pvI" data-d="1" ${pi<list.length-1?'':'disabled'} aria-label="Justificatif suivant">›</button>`:''}<button type="button" class="sm" data-act="pvZ" data-d="-25" aria-label="Réduire">−</button><span class="mu" id="pvzl">${ui.pvZ||100} %</span><button type="button" class="sm" data-act="pvZ" data-d="25" aria-label="Agrandir">+</button><button type="button" class="sm" data-act="pvZ" data-d="0">Ajuster</button><a class="btn sm" id="pvopen" target="_blank" rel="noopener">Ouvrir</a></div><div class="pv" id="invpv" data-id="${esc(m.id)}"><p class="note">Chargement de la facture…</p></div></aside></div>`;
@@ -1163,6 +1200,9 @@ const ACT={
   invRm(b){const k=invQ().find(x=>x.id===b.dataset.id);if(!k)return;ui.invQL=invQ().filter(x=>x!==k);invQKeep();if(ui.inv===k){ui.inv=null;ui.draft=blank();invNext()}render();pjForget(k.meta)},
   invClear(){const Q=invQ();if(!Q.length||!confirm('Retirer les '+Q.length+' factures de la liste ? Les fichiers non rattachés à une écriture seront supprimés de cet appareil.'))return;ui.invQL=[];invQKeep();if(ui.inv){ui.inv=null;ui.draft=blank()}render();Q.forEach(k=>pjForget(k.meta))},
   invAll(){invSaveAll()},
+  clTop(b,e){e.preventDefault();$('#claude').scrollIntoView();$('#cl-q').focus()},clGo(){clOpen(false)},clPage(){clOpen(true)},clUse(){clUse()},
+  clAsk(b){const c=(ui.chat||[])[+b.dataset.i];if(!c)return;cl().q=c.q;cl().msg='';render();$('#claude').scrollIntoView();$('#cl-q').focus()},
+  clInv(){const k=ui.inv;if(!k)return;const f=k.f,c=cl();c.q='Quelle écriture passer pour cette facture '+(k.type==='achat'?'d’achat':'de vente')+' ? '+[f.name&&(k.type==='achat'?'Fournisseur : ':'Client : ')+f.name,f.num&&'n° '+f.num,f.date&&'date '+f.date,f.ht!=null&&'HT '+eur(f.ht),f.tva!=null&&'TVA '+eur(f.tva),f.ttc!=null&&'TTC '+eur(f.ttc)].filter(Boolean).join(', ')+'. Nature de l’achat ou de la vente : (à préciser, ou joignez la facture dans Claude)';c.bal=c.ecr=false;c.msg='Complétez la nature, ou joignez le PDF dans Claude.';go('robot');setTimeout(()=>{$('#claude')?.scrollIntoView();$('#cl-q')?.focus()},80)},
   rbX(b){rbAsk(b.textContent)},rbGo(b){const c=(ui.chat||[])[+b.dataset.i];if(!c||!c.r.ecriture)return;if(!draftEmpty()&&!confirm('Remplacer l’écriture en cours de saisie ?'))return;rbDraft(c.r.ecriture)},
   rbOubli(){if(!confirm('Oublier les factures retenues par le robot ? Vos écritures et vos tiers ne changent pas.'))return;S.robot.ex=[];commit('Le robot a oublié les factures retenues.')},
   invView(){if(ui.inv){ui.pjv={list:[ui.inv.meta],i:0};render()}},
@@ -1261,6 +1301,7 @@ root.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.f){ui.draft[t.dataset.f]=t.value;if(t.dataset.f==='date'&&ui.inv)ui.inv.dateSet=true;invChkUI()}
   else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){l.nl=null;const s=$('#al'+t.dataset.li);if(s)s.innerHTML=accHint(l,+t.dataset.li)}totalsUI();invChkUI()}
   else if(t.dataset.nal!=null){const l=ui.draft&&ui.draft.lines[+t.dataset.nal];if(l)l.nl=t.value}
+  else if(t.id==='cl-q'||t.id==='cl-r'){cl()[t.id==='cl-q'?'q':'rep']=t.value;if(t.id==='cl-q')$('#cl-v').value=clText(false)}
   else if(t.id==='fq'){ui.fq=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
 root.addEventListener('change',async e=>{const t=e.target;
@@ -1270,6 +1311,7 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='invf'&&t.files.length){const f=[...t.files];t.value='';invFiles(f)}
   else if(t.id==='pjf'&&t.files[0]){const f=t.files[0];t.value='';try{const r=await pjStore(f);const d=ui.draft||(ui.draft=blank());d.pj=[...(d.pj||[]),pjMeta(r)];render()}catch(er){$('#err').textContent='Justificatif non joint : '+(er.message||er)+'.'}}
   else if(t.id==='pja'&&t.files[0]){const f=t.files[0];t.value='';const e=S.entries.find(x=>x.id===ui.pjFor);if(!e)return;try{const r=await pjStore(f);e.pj=[...(e.pj||[]),pjMeta(r)];commit('Justificatif joint à l’écriture « '+e.lib+' ».');pjSyncSoon()}catch(er){ui.flash='Justificatif non joint : '+(er.message||er)+'.';render()}}
+  else if(t.id==='cl-bal'||t.id==='cl-ecr'){cl()[t.id.slice(3)]=t.checked;$('#cl-v').value=clText(false)}
   else if(t.id==='rb-fr'){S.robot.franchise=t.checked;save()}
   else if(t.id==='yr'){S.year=t.value;ui.draft=null;commit('')}
   else if(t.id==='dos'){const v=t.value;if(v==='__new'||v==='__list'){ui.dosNew=v==='__new';t.value=DOS.cur;if(location.hash!=='#dossiers')location.hash='dossiers';else render();setTimeout(()=>$('#dn-n')?.focus(),50)}else dosOpen(v)}
@@ -1305,7 +1347,7 @@ root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   else if(f.id==='af'){const n=$('#acn').value.trim(),l=$('#acl').value.trim();if(!/^[1-8]\d{2,7}$/.test(n)){$('#aferr').textContent='Numéro de 3 à 8 chiffres, commençant par 1 à 8.';return}if(AM.has(n)){$('#aferr').textContent='Le compte '+n+' existe déjà.';return}if(!l){$('#aferr').textContent='Indiquez un intitulé.';return}S.accounts.push([n,l]);commit('Compte '+n+' ajouté.')}
   else if(f.id==='jf'){const c=$('#jc').value.trim().toUpperCase(),l=$('#jl').value.trim();if(!/^[A-Z0-9]{1,6}$/.test(c)||!l){$('#jferr').textContent='Code de 1 à 6 lettres ou chiffres, et un libellé.';return}if(S.journals[c]){$('#jferr').textContent='Ce journal existe déjà.';return}S.journals[c]=l;commit('Journal '+c+' ajouté.')}
   else if(f.id==='cf'){const v=$('#co').value.trim(),si=$('#si').value.replace(/\s/g,'');if(si&&!/^\d{9}$/.test(si)){$('#cferr').textContent='Le SIREN compte 9 chiffres.';return}if(v){S.company=v;S.siren=si;commit('Paramètres de la société enregistrés.')}}});
-addEventListener('hashchange',()=>{ui.tok=false;ui.del=null;ui.clr=false;ui.val=null;ui.flash='';render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{ui.tok=false;ui.del=null;ui.clr=false;ui.val=null;ui.flash=ui.keep||'';ui.keep='';render();scrollTo(0,0)});
 
 render();status(localStorage.getItem(KEY)?'Données enregistrées dans ce navigateur':'Données d’exemple : vos saisies seront enregistrées dans ce navigateur');
 if(SY)pull(true).then(()=>{setTimeout(()=>dosScan(),1500);pjSyncSoon()});
