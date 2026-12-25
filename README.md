@@ -14,6 +14,7 @@ Logiciel de comptabilité en partie double, en une seule page web (HTML, CSS et 
 - **Exercices** à dates libres (de 1 à 24 mois, par exemple du 01/07 au 30/06 ou un premier exercice long), création de l'exercice suivant ou antérieur, changement de date de clôture, clôture définitive avec validation des écritures et report des à-nouveaux
 - **Import de balance** (CSV) : balance de clôture d'un exercice antérieur, qui sert de comparatif N-1 et alimente les à-nouveaux, ou balance d'ouverture ; rapprochement automatique des comptes (512000 → 512)
 - **Clôture** : génération des à-nouveaux au 1er janvier de l'exercice suivant
+- **Factures et justificatifs** : dépôt d'un PDF ou d'une photo, lecture du texte sur l'appareil (texte du PDF, ou reconnaissance de texte pour les scans et photos), repérage du fournisseur, du numéro, de la date, du HT, de la TVA et du TTC, écriture proposée à vérifier ; les fournisseurs et leur compte de charge sont mémorisés ; le justificatif reste rattaché à l'écriture (📎 dans le journal) et, avec la synchronisation, est enregistré dans le dépôt privé sous `justificatifs/`
 - **Plan comptable général** et journaux modifiables, sauvegarde et import au format JSON
 
 ## Données
@@ -24,7 +25,13 @@ Les données sont enregistrées dans le navigateur de chaque utilisateur (localS
 
 ## Bibliothèques
 
-La création du PDF des comptes annuels utilise html2canvas et jsPDF (licence MIT), copiées dans `vendor/` et chargées seulement à la demande.
+Copiées dans `vendor/` et chargées seulement à la demande (licences dans `vendor/LICENSES.txt`) :
+
+- html2canvas et jsPDF (MIT) : création du PDF des comptes annuels
+- pdf.js (Apache 2.0) : lecture et aperçu des factures PDF
+- Tesseract.js et tesseract.js-core (Apache 2.0), avec les données de langue française de Tesseract (Apache 2.0) : reconnaissance du texte des factures scannées ou photographiées
+
+Aucune facture n'est envoyée à un service de reconnaissance : tout le traitement a lieu dans le navigateur.
 
 ## Limites
 

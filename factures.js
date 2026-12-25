@@ -1,0 +1,152 @@
+/* Factures et justificatifs : stockage local (IndexedDB), lecture du texte (pdf.js, Tesseract), repérage des informations.
+   Tout se passe dans le navigateur : aucune facture n'est envoyée à un service de reconnaissance. */
+(function(){
+'use strict';
+const abs=p=>new URL(p,location.href).href;
+const loadJs=src=>new Promise((ok,ko)=>{const o=document.querySelector('script[data-v="'+src+'"]');if(o){if(o.dataset.ok)return ok();o.addEventListener('load',ok);o.addEventListener('error',()=>ko(new Error('Chargement impossible : '+src)));return}
+  const s=document.createElement('script');s.src=src;s.dataset.v=src;s.onload=()=>{s.dataset.ok=1;ok()};s.onerror=()=>{s.remove();ko(new Error('Chargement impossible : '+src))};document.head.appendChild(s)});
+
+/* ---------- Stockage local des fichiers ---------- */
+let dbp=null;
+function db(){return dbp||(dbp=new Promise((ok,ko)=>{const r=indexedDB.open('compta-pj',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
+async function tx(mode,fn){const d=await db();return new Promise((ok,ko)=>{const t=d.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r?r.result:undefined);t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error)})}
+const put=rec=>tx('readwrite',s=>s.put(rec)),get=id=>tx('readonly',s=>s.get(id)),del=id=>tx('readwrite',s=>s.delete(id)),all=()=>tx('readonly',s=>s.getAll());
+
+/* Photo : réduite à 2200 px et recompressée, pour garder des fichiers légers */
+async function shrink(file){
+  if(!/^image\//.test(file.type)||file.type==='image/gif')return {buf:await file.arrayBuffer(),type:file.type||'application/octet-stream',name:file.name};
+  try{const url=URL.createObjectURL(file),img=new Image();await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url});URL.revokeObjectURL(url);
+    const k=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));if(b&&b.size<file.size*1.1)return {buf:await b.arrayBuffer(),type:'image/jpeg',name:file.name.replace(/\.(heic|heif|png|webp|jpe?g)$/i,'')+'.jpg'}}catch(e){}
+  return {buf:await file.arrayBuffer(),type:file.type,name:file.name};
+}
+
+/* ---------- Lecture du texte ---------- */
+async function pdfLib(){await loadJs('vendor/pdf.min.js');const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=abs('vendor/pdf.worker.min.js');return L}
+async function pdfDoc(buf){const L=await pdfLib();return L.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise}
+/* Lignes de texte d'une page : regroupe les morceaux par hauteur, de gauche à droite */
+async function pageLines(page){
+  const tc=await page.getTextContent(),rows=[];
+  for(const it of tc.items){const s=it.str;if(!s||!s.trim())continue;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,it:[]};rows.push(r)}r.it.push({x,s,w:it.width||0})}
+  rows.sort((a,b)=>b.y-a.y);
+  return rows.map(r=>{r.it.sort((a,b)=>a.x-b.x);let o='',end=null;for(const t of r.it){if(end!==null)o+=t.x-end>12?'   ':(t.x-end>1.5?' ':'');o+=t.s;end=t.x+t.w}return o.replace(/\s+$/,'')});
+}
+let tw=null;
+async function ocrWorker(onp){
+  await loadJs('vendor/tess/tesseract.min.js');
+  if(!tw)tw=await window.Tesseract.createWorker('fra',1,{workerPath:abs('vendor/tess/worker.min.js'),corePath:abs('vendor/tess/'),langPath:abs('vendor/tess/'),gzip:true,
+    logger:m=>{if(onp&&m.status==='recognizing text')onp('Reconnaissance du texte : '+Math.round(m.progress*100)+' %');else if(onp&&/load/.test(m.status))onp('Préparation de la reconnaissance de texte…')}});
+  return tw;
+}
+async function ocr(src,onp){const w=await ocrWorker(onp);const r=await w.recognize(src);return r.data.text.split('\n').map(s=>s.replace(/\s+$/,'')).filter(s=>s.trim())}
+async function renderPage(page,scale){const v=page.getViewport({scale}),c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await page.render({canvasContext:g,viewport:v}).promise;return c}
+/* Texte d'un justificatif : texte du PDF, sinon reconnaissance de texte (scan, photo) */
+async function readText(rec,onp){
+  if(rec.type==='application/pdf'){
+    onp&&onp('Lecture du PDF…');const pdf=await pdfDoc(rec.buf),n=Math.min(pdf.numPages,4);let lines=[];
+    for(let p=1;p<=n;p++)lines=lines.concat(await pageLines(await pdf.getPage(p)));
+    if(lines.join('').replace(/\s/g,'').length>=40)return {lines,how:'pdf',pages:pdf.numPages};
+    lines=[];for(let p=1;p<=Math.min(pdf.numPages,2);p++){onp&&onp('PDF scanné : reconnaissance du texte, page '+p+'…');lines=lines.concat(await ocr(await renderPage(await pdf.getPage(p),2.4),onp))}
+    return {lines,how:'ocr',pages:pdf.numPages};
+  }
+  if(/^image\//.test(rec.type)){const b=new Blob([rec.buf],{type:rec.type});return {lines:await ocr(b,onp),how:'ocr',pages:1}}
+  return {lines:[],how:'none',pages:0};
+}
+
+/* ---------- Repérage des informations ---------- */
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'");
+/* Montants à deux décimales : 1 234,56 · 1.234,56 · 1234.56 · 1 234,56 € */
+const AMT=/(^|[^\d.,])(-?\d{1,3}(?:[ \u00a0\u202f.']\d{3})+[.,]\d{2}|-?\d+[.,]\d{2})(?![\d])/g;
+function amounts(line){const o=[];let m;AMT.lastIndex=0;while((m=AMT.exec(line))){let t=m[2].replace(/[ \u00a0\u202f']/g,'');const dec=t.slice(-3,-2);t=t.slice(0,-3).replace(/[.,]/g,'')+'.'+t.slice(-2);if(dec!=='.'&&dec!==',')continue;const v=Math.round(parseFloat(t)*100);if(isFinite(v))o.push(v)}return o}
+const MOIS={janv:1,janvier:1,fevr:2,fevrier:2,fev:2,mars:3,avr:4,avril:4,mai:5,juin:6,juil:7,juillet:7,aout:8,sept:9,septembre:9,oct:10,octobre:10,nov:11,novembre:11,dec:12,decembre:12};
+const pad=n=>String(n).padStart(2,'0');
+function okYmd(y,m,d){if(y<100)y+=2000;if(y<1990||y>2100||m<1||m>12||d<1||d>31)return '';const t=new Date(Date.UTC(y,m-1,d));return t.getUTCMonth()===m-1?y+'-'+pad(m)+'-'+pad(d):''}
+function dates(line){const o=[],l=norm(line);let m;
+  const r1=/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/g;while((m=r1.exec(l))){const d=okYmd(+m[3],+m[2],+m[1]);if(d)o.push(d)}
+  const r2=/\b(\d{4})-(\d{2})-(\d{2})\b/g;while((m=r2.exec(l))){const d=okYmd(+m[1],+m[2],+m[3]);if(d)o.push(d)}
+  const r3=/\b(\d{1,2})(?:er)?\s+(janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\.?\s+(\d{4})\b/g;while((m=r3.exec(l))){const d=okYmd(+m[3],MOIS[m[2]],+m[1]);if(d)o.push(d)}
+  return o}
+const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let n=+s[s.length-1-i];if(i%2){n*=2;if(n>9)n-=9}t+=n}return t%10===0};
+const RATES=[[2000,'20'],[1000,'10'],[550,'5.5'],[210,'2.1']];
+const rateOf=(ht,tva)=>{if(!ht||tva==null)return '';if(!tva)return '0';const r=tva/ht*10000;const f=RATES.find(([k])=>Math.abs(r-k)<=(k>=1000?35:15));return f?f[1]:'mixte'};
+const KEYS={
+  ttc:['net a payer','total ttc','montant ttc','total t.t.c','total a payer','reste a payer','montant a payer','montant total','total facture','amount due','total due','a payer','ttc','total'],
+  ht:['total ht','montant ht','total h.t','total hors taxes','total hors taxe','montant hors taxe','sous-total','sous total','base ht','net ht','prix total ht','ht'],
+  tva:['total tva','montant tva','montant de la tva','total t.v.a','tva','t.v.a','vat']};
+function parse(lines,ctx){
+  ctx=ctx||{};const L=lines.map(s=>String(s)),N=L.map(norm),full=N.join('\n'),out={notes:[]};
+  /* Identifiants : SIREN (SIRET, RCS, n° de TVA intracommunautaire) */
+  const ids=new Set(),own=String(ctx.siren||'').replace(/\D/g,'');let tvaNum='';
+  N.forEach(l=>{let m;const rt=/\bfr\s?([0-9a-z]{2})\s?(\d{3})\s?(\d{3})\s?(\d{3})\b/g;while((m=rt.exec(l))){const s=m[2]+m[3]+m[4];if(luhn(s)){ids.add(s);if(s!==own&&!tvaNum)tvaNum=('FR'+m[1]+s).toUpperCase()}}
+    if(/sire[nt]|rcs|r\.c\.s|immatricul/.test(l)){const rs=/\b(\d{3})\s?(\d{3})\s?(\d{3})(?:\s?(\d{5}))?\b/g;while((m=rs.exec(l))){const s=m[1]+m[2]+m[3];if(luhn(s))ids.add(s)}}});
+  out.ownFound=!!own&&ids.has(own);out.siren=[...ids].find(s=>s!==own)||'';out.tvaNum=tvaNum;
+  /* Achat ou vente : le SIREN de la société sur la facture indique qu'elle l'a émise */
+  out.type=out.ownFound&&!out.siren?'vente':out.ownFound&&out.siren&&ctx.saleHint?'vente':'achat';
+  /* Tiers mémorisé */
+  const T=ctx.tiers||[];
+  out.match=T.find(t=>t.siren&&t.siren===out.siren)||T.find(t=>t.tva&&t.tva===out.tvaNum)||T.find(t=>t.kw&&t.kw.length>=4&&full.includes(t.kw))||null;
+  if(out.match&&out.match.type)out.type=out.match.type;
+  /* Dates */
+  let date='',due='';
+  N.forEach((l,i)=>{const ds=dates(L[i]);if(!ds.length)return;
+    if(/echeance|a regler avant|a payer avant|payer avant le|date limite|payable (avant|le)|due date|prelevement le/.test(l)){if(!due)due=ds[0];if(ds.length>1&&!date&&/date|facture/.test(l))date=ds[0];return}
+    if(!date&&/(date( de)? (la )?facture|facture du|facture .*\bdu \d|date d'emission|emise? le|date :|^date\b|invoice date)/.test(l))date=ds[0]});
+  if(!date){for(let i=0;i<L.length&&!date;i++){if(/echeance|naissance|periode|du \d.* au \d|livraison|avant le/.test(N[i]))continue;const ds=dates(L[i]);if(ds.length)date=ds[0]}}
+  out.date=date;out.due=due;
+  /* Numéro de facture */
+  for(const l of L){const m=/(?:facture|invoice|n[°o]\s*de\s*facture|numero de facture|n° facture|ref(?:erence)?\.? facture)\s*(?:n[°o.]?|num(?:ero)?\.?|#|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,24})/i.exec(norm(l).replace(/n°/g,'n°'));
+    if(m){const v=m[1].replace(/[.\-\/]+$/,'');if(/\d/.test(v)&&!/^(du|le|date)$/i.test(v)&&!dates(v).length){const raw=l.match(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));out.num=(raw?raw[0]:v).toUpperCase();break}}}
+  /* Montants étiquetés */
+  const cand={ttc:[],ht:[],tva:[]};
+  N.forEach((l,i)=>{for(const k of ['ttc','ht','tva']){const key=KEYS[k].find(w=>{const p=l.indexOf(w);if(p<0)return false;const a=p?l[p-1]:' ',b=l[p+w.length]||' ';return !/[a-z0-9]/.test(a)&&!/[a-z]/.test(b)});if(!key)continue;
+      if(k==='ttc'&&/sous[- ]total|total ht|total tva|hors tax|total h\.t/.test(l))continue;if(k==='ht'&&/ttc/.test(l))continue;if(k==='tva'&&/(ttc|ht\b|hors tax|non applicable|intracom|n° tva|numero de tva|fr\s?\d{2}\s?\d{3})/.test(l)&&!/total tva|montant tva/.test(l))continue;
+      let a=amounts(L[i]);if(!a.length&&L[i+1])a=amounts(L[i+1]).slice(0,1);if(!a.length)continue;
+      const v=k==='tva'&&a.length>1&&/%/.test(l)?a[a.length-1]:a[a.length-1];cand[k].push({v,w:KEYS[k].indexOf(key),i})}});
+  const by=k=>{const s=new Map();for(const c of cand[k]){if(c.v<=0)continue;const o=s.get(c.v);if(!o||c.w<o.w)s.set(c.v,c)}return [...s.values()].sort((a,b)=>a.w-b.w||b.v-a.v)};
+  const H=by('ht'),V=by('tva'),C=by('ttc');let ht=null,tva=null,ttc=null;
+  const noVat=/tva non applicable|art\.? ?293 ?b|autoliquidation|exoneration de tva|exonere de tva/.test(full);
+  outer:for(const c of C)for(const h of H){const t=c.v-h.v;if(t<0)continue;const tv=V.find(x=>Math.abs(x.v-t)<=1);if(tv||(V.length===0&&rateOf(h.v,t)&&rateOf(h.v,t)!=='mixte')||t===0){ttc=c.v;ht=h.v;tva=t;break outer}}
+  if(ttc==null&&C.length&&V.length){const c=C[0],v=V.find(x=>x.v<c.v);if(v&&rateOf(c.v-v.v,v.v)){ttc=c.v;tva=v.v;ht=c.v-v.v}}
+  if(ttc==null&&H.length&&V.length){const h=H[0],v=V.find(x=>rateOf(h.v,x.v)&&rateOf(h.v,x.v)!=='mixte');if(v){ht=h.v;tva=v.v;ttc=h.v+v.v}}
+  if(ttc==null&&C.length&&noVat){ttc=C[0].v;ht=ttc;tva=0}
+  if(ttc==null&&C.length){const c=C[0].v,r=/\b(20|10|5[.,]5|2[.,]1)\s?%/.exec(full);if(r){const k=parseFloat(r[1].replace(',','.'))/100;ttc=c;ht=Math.round(c/(1+k));tva=c-ht;out.notes.push('HT et TVA calculés à partir du TTC et du taux de '+r[1]+' %')}}
+  /* Sans étiquette exploitable : le plus grand montant, décomposé en HT + TVA */
+  if(ttc==null){const A=[...new Set(L.flatMap(amounts))].filter(v=>v>0).sort((a,b)=>b-a);
+    for(const t of A.slice(0,4)){for(const h of A){if(h>=t)continue;const v=t-h,r=rateOf(h,v);if(r&&r!=='mixte'&&r!=='0'&&A.includes(v)){ttc=t;ht=h;tva=v;break}}if(ttc!=null)break}
+    if(ttc==null&&A.length){ttc=A[0];out.notes.push('Montant TTC supposé : le plus élevé de la facture')}}
+  out.ht=ht;out.tva=tva;out.ttc=ttc;out.rate=rateOf(ht,tva);
+  if(ttc!=null&&ht==null)out.notes.push('HT et TVA non trouvés');
+  /* Nom du tiers */
+  if(out.match)out.name=out.match.n;
+  else if(out.type==='vente'){for(let i=0;i<L.length;i++){const m=/^(?:client|facture a|facturee? a|destinataire|adresse de facturation)\s*:?\s*(.*)$/.exec(N[i].trim());if(m){const v=m[1]?L[i].trim().slice(L[i].trim().length-m[1].length):(L[i+1]||'');if(v.trim()){out.name=v.trim().replace(/\s{2,}.*/,'');break}}}}
+  else{const bad=/facture|invoice|avoir|devis|date|page|n°|tel|t[eé]l|fax|@|www\.|http|siret|siren|rcs|tva|capital|adresse|client|^\d|total|montant|bon de|commande|^[^a-z]*$/;
+    const ownN=norm(ctx.company||'');
+    const kw=/^(facture|invoice|avoir|devis|note d'honoraires|recu|ticket)\b\s*|\s*\b(facture|invoice|avoir|devis)$/i;
+    seek:for(let i=0;i<Math.min(L.length,10);i++)for(const seg of L[i].trim().split(/\s{3,}/)){const raw=seg.replace(kw,'').replace(kw,'').trim(),n=norm(raw);
+      if(n.length<3||n.length>48||bad.test(n)||/echeance|\d+[.,]\d{2}\b/.test(n)||(ownN&&n.includes(ownN))||!/[a-z]{3}/.test(n))continue;out.name=raw;break seek}}
+  if(!out.date)out.notes.push('Date non trouvée');
+  if(!out.num)out.notes.push('Numéro de facture non trouvé');
+  return out;
+}
+
+/* Compte de charge suggéré d'après le contenu (comptes du plan comptable général) */
+const GUESS=[[/electricite|edf\b|engie|gaz naturel|total ?energies|eau potable|veolia|suez/,'6061'],[/carburant|gazole|sans plomb|station[- ]service/,'6061'],[/fournitures? de bureau|papeterie|cartouche|toner/,'6064'],[/petit equipement|outillage/,'6063'],
+  [/loyer|bail commercial/,'6132'],[/location de (vehicule|materiel)|leasing|credit[- ]bail/,'6135'],[/maintenance|entretien|reparation/,'615'],[/assurance|axa|allianz|maif|macif|generali|mma\b/,'616'],
+  [/expert[- ]comptable|honoraires|avocat|notaire|commissaire aux comptes/,'6226'],[/publicite|annonce|google ads|facebook|meta platforms|impression de flyers/,'6231'],[/transport|livraison|colissimo|chronopost|dhl|ups\b|fedex/,'6241'],
+  [/sncf|billet de train|air france|easyjet|taxi|uber|vtc|deplacement|peage|parking/,'6251'],[/restaurant|repas|hotel|hebergement|booking/,'6256'],[/la poste|affranchissement|timbres/,'6261'],
+  [/orange|sfr\b|bouygues telecom|free (mobile|pro)|telephone|internet|forfait mobile|box/,'6262'],[/frais bancaires|commission bancaire|tenue de compte|cotisation carte/,'627'],
+  [/logiciel|abonnement|licence|saas|microsoft|adobe|google workspace|ovh|hebergement web|nom de domaine/,'6156'],[/cotisation|adhesion|syndicat/,'6281'],[/formation/,'6333'],[/marchandises?/,'607'],[/sous-traitance/,'604']];
+function guess(lines){const t=norm(lines.join(' '));const g=GUESS.find(([r])=>r.test(t));return g?g[1]:''}
+
+/* ---------- Aperçu ---------- */
+async function preview(rec,box,maxPages=6){
+  box.innerHTML='';
+  if(rec.type==='application/pdf'){const pdf=await pdfDoc(rec.buf);for(let p=1;p<=Math.min(pdf.numPages,maxPages);p++){const c=await renderPage(await pdf.getPage(p),1.6);c.style.cssText='width:100%;height:auto;display:block;margin:0 0 10px;background:#fff;border-radius:4px';box.appendChild(c)}
+    if(pdf.numPages>maxPages){const p=document.createElement('p');p.className='note';p.textContent=(pdf.numPages-maxPages)+' page(s) suivante(s) : ouvrez le fichier pour les voir.';box.appendChild(p)}return}
+  if(/^image\//.test(rec.type)){const u=URL.createObjectURL(new Blob([rec.buf],{type:rec.type})),i=new Image();i.src=u;i.alt=rec.name;i.style.cssText='max-width:100%;height:auto;display:block;border-radius:4px';box.appendChild(i);return}
+  box.innerHTML='<p class="note">Aperçu indisponible pour ce type de fichier.</p>';
+}
+
+window.Factures={put,get,del,all,shrink,readText,parse,guess,preview,norm,amounts,dates};
+})();
