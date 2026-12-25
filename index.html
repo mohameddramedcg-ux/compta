@@ -957,12 +957,14 @@ function clText(page){
   if(!page)P.push('Si ma demande appelle une écriture, termine par un bloc de code JSON de cette forme, équilibré, en euros : {"date":"AAAA-MM-JJ","journal":"AC","piece":"","libelle":"","lignes":[{"compte":"606","debit":0,"credit":0}]}. Journaux : '+Object.keys(S.journals).join(', ')+'.');
   P.push('Ma demande : '+q);return P.join('\n\n')}
 function clCopy(t){const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();return ok}
+/* Petite fenêtre à droite de l'écran ; sur téléphone ou tablette, un onglet */
+function clWin(){const w=screen.availWidth,h=screen.availHeight;if(w<1000||!matchMedia('(pointer:fine)').matches)return 'noopener';const l=Math.min(520,Math.round(w*.36));return `noopener,popup,width=${l},height=${h-60},left=${(screen.availLeft||0)+w-l},top=${screen.availTop||0}`}
 function clOpen(page){
   const c=cl();if(!c.q.trim()){c.msg='Écrivez d’abord votre question.';render();$('#cl-q')?.focus();return}
   const t=clText(page),ok=clCopy(t),enc=encodeURIComponent(t),pre=!page&&!c.bal&&!c.ecr&&enc.length<6000;
   /* Les chiffres ne passent jamais dans l'adresse, qui reste dans l'historique du navigateur : seulement par le presse-papiers */
-  window.open(page?CLP:'https://claude.ai/new'+(pre?'?q='+enc:''),'_blank','noopener');
-  c.msg=(pre?'Claude est ouvert dans un autre onglet avec votre question : envoyez-la. Si elle n’apparaît pas, collez-la.':page?'Votre page est ouverte dans un autre onglet : collez la question, puis envoyez-la.':'Claude est ouvert dans un autre onglet : collez la question, puis envoyez-la.')+(ok?' Elle est déjà copiée.':' La copie automatique a échoué : ouvrez « Voir ce qui sera envoyé » et copiez le texte.');render()}
+  window.open(page?CLP:'https://claude.ai/new'+(pre?'?q='+enc:''),'_blank',clWin());
+  c.msg=(pre?'Claude est ouvert à côté avec votre question : envoyez-la. Si elle n’apparaît pas, collez-la.':page?'Votre page est ouverte à côté : collez la question, puis envoyez-la.':'Claude est ouvert à côté : collez la question, puis envoyez-la.')+(ok?' Elle est déjà copiée.':' La copie automatique a échoué : ouvrez « Voir ce qui sera envoyé » et copiez le texte.');render()}
 /* Écriture contenue dans une réponse collée : cherchée, puis contrôlée avant d'aller dans la saisie */
 function clRead(t){
   let last='';for(let i=t.indexOf('{');i>=0;i=t.indexOf('{',i+1)){let d=0,str=false;for(let k=i;k<t.length;k++){const h=t[k];if(str){if(h==='\\')k++;else if(h==='"')str=false}else if(h==='"')str=true;else if(h==='{')d++;else if(h==='}'&&!--d){let o;try{o=JSON.parse(t.slice(i,k+1))}catch(e){}if(o&&Array.isArray(o.lignes))last=o;break}}}
