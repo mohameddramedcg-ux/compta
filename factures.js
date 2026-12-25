@@ -153,9 +153,9 @@ const GUESS=[[/electricite|edf\b|engie|gaz naturel|total ?energies|eau potable|v
 function guess(lines){const t=norm(lines.join(' '));const g=GUESS.find(([r])=>r.test(t));return g?g[1]:''}
 
 /* ---------- Aperçu ---------- */
-async function preview(rec,box,maxPages=6){
+async function preview(rec,box,maxPages=6,scale=1.6){
   box.innerHTML='';
-  if(rec.type==='application/pdf'){const pdf=await pdfDoc(rec.buf);for(let p=1;p<=Math.min(pdf.numPages,maxPages);p++){const c=await renderPage(await pdf.getPage(p),1.6);c.style.cssText='width:100%;height:auto;display:block;margin:0 0 10px;background:#fff;border-radius:4px';box.appendChild(c)}
+  if(rec.type==='application/pdf'){const pdf=await pdfDoc(rec.buf);for(let p=1;p<=Math.min(pdf.numPages,maxPages);p++){const c=await renderPage(await pdf.getPage(p),scale);c.style.cssText='width:100%;height:auto;display:block;margin:0 0 10px;background:#fff;border-radius:4px';box.appendChild(c)}
     if(pdf.numPages>maxPages){const p=document.createElement('p');p.className='note';p.textContent=(pdf.numPages-maxPages)+' page(s) suivante(s) : ouvrez le fichier pour les voir.';box.appendChild(p)}return}
   if(/^image\//.test(rec.type)){const u=URL.createObjectURL(new Blob([rec.buf],{type:rec.type})),i=new Image();i.src=u;i.alt=rec.name;i.style.cssText='max-width:100%;height:auto;display:block;border-radius:4px';box.appendChild(i);return}
   box.innerHTML='<p class="note">Aperçu indisponible pour ce type de fichier.</p>';

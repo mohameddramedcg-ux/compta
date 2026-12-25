@@ -69,6 +69,17 @@ button:hover,.btn:hover{background:#26347a}
 .pri:hover{background:#4c60ee}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.sm,.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.split-l>*+*{margin-top:16px}
+.split-r{position:sticky;top:56px;height:calc(100vh - 70px);display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+.pv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--ln)}
+.pv-bar b{flex:1;min-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.pv{flex:1;overflow:auto;background:#3a4258;padding:10px;overscroll-behavior:contain}
+.pv>div{margin:0 auto}.pv canvas,.pv img{width:100%!important;max-width:none!important;height:auto;display:block;margin:0 0 10px;background:#fff}
+.miss{outline:2px solid var(--yl);outline-offset:1px}
+.chk.live li{padding:4px 0 4px 26px}
+main.wide{max-width:none}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.split-r{order:-1;top:47px;height:42vh;z-index:4}}
 .inv-h{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 #invz.drag{outline:2px dashed var(--tl);outline-offset:-6px}
 .inv-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:6px;overflow:hidden;margin:10px 0}
@@ -489,10 +500,10 @@ function render(){
   AM=new Map(S.accounts);
   root.innerHTML=`<header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
 <nav class="tabs band" aria-label="Sections">${TABS.map(([h,l])=>`<a href="#${h}"${h===tab?' aria-current="page"':''}>${l}</a>`).join('')}</nav>
-<main class="band">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main>
+<main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
-  status();if(tab==='tableau')chart();if(tab==='saisie')totalsUI();if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
+  status();if(tab==='tableau')chart();if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
 }
 
 const V={};
@@ -533,10 +544,9 @@ function chart(){
 
 const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(k)} · ${esc(v)}</option>`).join('');
 const linesHTML=d=>d.lines.map((l,i)=>`<tr><td style="min-width:8.5em"><input list="acs" aria-label="Compte, ligne ${i+1}" data-li="${i}" data-k="a" value="${esc(l.a)}" placeholder="512"><span class="al" id="al${i}">${esc(lab(l.a.trim()))}</span></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Débit, ligne ${i+1}" data-li="${i}" data-k="d" value="${esc(l.d)}"></td><td style="min-width:7.5em"><input class="n" inputmode="decimal" aria-label="Crédit, ligne ${i+1}" data-li="${i}" data-k="c" value="${esc(l.c)}"></td><td><button type="button" class="sm" data-act="delLine" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join('');
-V.saisie=()=>{
-  const d=ui.draft||(ui.draft=blank());
-  return `<div class="head"><div><h2>${ui.edit?'Modifier l’écriture':'Nouvelle écriture'}</h2><p>Total des débits égal au total des crédits.${S.lock?` Période validée jusqu’au ${fd(S.lock)} : choisissez une date postérieure.`:''}</p></div></div>
-${invPanel()}<div class="cols wide"><form class="panel" id="ef" novalidate>
+/* Écran partagé : saisie à gauche, justificatif à droite, dès qu'une facture est ouverte ou qu'un justificatif est joint */
+const splitOn=()=>!!(FX&&(ui.inv||(ui.draft&&(ui.draft.pj||[]).length)));
+const formHTML=d=>`<form class="panel" id="ef" novalidate>
 <div class="grid"><div><label for="e-date">Date</label><input type="date" id="e-date" data-f="date" value="${esc(d.date)}"></div><div><label for="e-j">Journal</label><select id="e-j" data-f="j">${jOpts(d.j)}</select></div><div><label for="e-ref">N° de pièce</label><input id="e-ref" data-f="ref" value="${esc(d.ref)}" placeholder="FA-2026-31"></div><div><label for="e-pd">Date de la pièce</label><input type="date" id="e-pd" data-f="pd" value="${esc(d.pd)}"></div></div>
 <div style="margin-top:12px"><label for="e-lib">Libellé</label><input id="e-lib" data-f="lib" value="${esc(d.lib)}" placeholder="Facture Maison Verdier"></div>
 ${FX?`<div class="chips">${pjChips(d.pj,'draft')}<label class="btn sm" for="pjf" role="button" tabindex="0">Joindre un justificatif</label><input type="file" id="pjf" accept="application/pdf,image/*" style="display:none"></div>`:''}
@@ -544,8 +554,13 @@ ${FX?`<div class="chips">${pjChips(d.pj,'draft')}<label class="btn sm" for="pjf"
 <p id="ec" class="note"></p>
 <div class="acts"><button type="button" data-act="addLine">Ajouter une ligne</button><button type="button" data-act="balance">Équilibrer la dernière ligne</button></div>
 <p class="err" id="err" role="alert"></p>
-<div class="acts"><button class="pri" id="sv" type="submit">Enregistrer l’écriture</button><button type="button" data-act="reset">${ui.edit?'Annuler la modification':'Vider le formulaire'}</button></div>
-</form>
+<div class="acts"><button class="pri" id="sv" type="submit">Enregistrer l’écriture</button><button type="button" data-act="reset">${ui.edit?'Annuler la modification':ui.inv?'Quitter cette facture':'Vider le formulaire'}</button></div>
+</form>`;
+V.saisie=()=>{
+  const d=ui.draft||(ui.draft=blank());if(FX)invQ();
+  if(splitOn())return splitView(d);
+  return `<div class="head"><div><h2>${ui.edit?'Modifier l’écriture':'Nouvelle écriture'}</h2><p>Total des débits égal au total des crédits.${S.lock?` Période validée jusqu’au ${fd(S.lock)} : choisissez une date postérieure.`:''}</p></div></div>
+${invPanel()}<div class="cols wide">${formHTML(d)}
 <div class="panel"><h3>Assistant de saisie</h3><p class="note" style="margin-top:0">Choisissez une opération courante : les lignes et la TVA sont calculées pour vous. Pour une immobilisation, passez par l’onglet Immobilisations.</p>
 <div class="grid one"><div><label for="a-t">Opération</label><select id="a-t">${OPS.map((o,i)=>`<option value="${i}">${o[0]}</option>`).join('')}</select></div>
 <div><label for="a-c">Compte de produit ou de charge</label><input id="a-c" list="acs" value="706"></div>
@@ -923,7 +938,7 @@ async function invRun(){
   finally{invRunning=false;const e=$('#invst');if(e)e.textContent=ui.invMsg||''}
 }
 const draftEmpty=()=>!ui.edit&&(!ui.draft||(!ui.draft.lib.trim()&&!ui.draft.ref.trim()&&!(ui.draft.pj||[]).length&&ui.draft.lines.every(l=>!l.a.trim()&&!l.d&&!l.c)));
-function invOpen(k){ui.inv=k;invApply()}
+function invOpen(k){ui.inv=k;ui.pvI=0;invApply()}
 /* Écriture tirée d'une facture lue, sans toucher au formulaire */
 function invDraft(k){
   const f=k.f,achat=k.type==='achat',m=f.match&&(f.match.type||'achat')===k.type?f.match:null,amt=c=>c!=null?(inp(c)||'0,00'):'';
@@ -969,6 +984,62 @@ function invLearn(e,k){
   const rec={n:f.name||e.lib,siren:f.siren||'',tva:f.tvaNum||'',kw:kw.length>=4?kw:'',acc:main[0],ta:ti[0],j:e.j,type:k.type};
   const m=S.tiers.find(t=>(rec.siren&&t.siren===rec.siren)||(rec.tva&&t.tva===rec.tva)||(rec.kw&&t.kw===rec.kw));
   if(m)Object.assign(m,rec,{siren:rec.siren||m.siren,tva:rec.tva||m.tva,kw:rec.kw||m.kw});else if(rec.siren||rec.tva||rec.kw)S.tiers.push(rec);
+}
+function splitView(d){
+  const k=ui.inv,Q=invQ(),ready=Q.filter(x=>x.st==='prête'),pos=k?Q.indexOf(k)+1:0,list=k?[k.meta]:(d.pj||[]),pi=Math.min(ui.pvI||0,list.length-1),m=list[pi];
+  const head=k?`<div class="head"><div><h2>Facture ${pos} sur ${Q.length}</h2><p>${esc(k.meta.name)} · lue par ${k.f.how==='pdf'?'le texte du PDF':k.f.how==='ocr'?'reconnaissance de texte':'—'}. Vérifiez à gauche en regardant la facture à droite.</p></div>
+<div class="acts"><button type="button" class="sm${k.type==='achat'?' pri':''}" data-act="invType" data-t="achat" aria-pressed="${k.type==='achat'}">Achat</button><button type="button" class="sm${k.type==='vente'?' pri':''}" data-act="invType" data-t="vente" aria-pressed="${k.type==='vente'}">Vente</button>${ready.length>1?'<button type="button" class="sm" data-act="invPrev">Précédente</button><button type="button" class="sm" data-act="invSkip">Suivante</button>':''}<button type="button" class="sm" data-act="invDrop">Retirer la facture</button></div></div>`
+    :`<div class="head"><div><h2>${ui.edit?'Modifier l’écriture':'Nouvelle écriture'}</h2><p>Justificatif affiché à droite.</p></div></div>`;
+  return `${head}<div class="split"><div class="split-l">${k?invChkHTML():''}${formHTML(d)}${k||Q.length?invZone():''}</div>
+<aside class="split-r" aria-label="Justificatif"><div class="pv-bar"><b title="${esc(m.name)}">${esc(m.name)}</b>${list.length>1?`<button type="button" class="sm" data-act="pvI" data-d="-1" ${pi?'':'disabled'} aria-label="Justificatif précédent">‹</button><span class="mu">${pi+1}/${list.length}</span><button type="button" class="sm" data-act="pvI" data-d="1" ${pi<list.length-1?'':'disabled'} aria-label="Justificatif suivant">›</button>`:''}<button type="button" class="sm" data-act="pvZ" data-d="-25" aria-label="Réduire">−</button><span class="mu" id="pvzl">${ui.pvZ||100} %</span><button type="button" class="sm" data-act="pvZ" data-d="25" aria-label="Agrandir">+</button><button type="button" class="sm" data-act="pvZ" data-d="0">Ajuster</button><a class="btn sm" id="pvopen" target="_blank" rel="noopener">Ouvrir</a></div><div class="pv" id="invpv" data-id="${esc(m.id)}"><p class="note">Chargement de la facture…</p></div></aside></div>`;
+}
+function invZone(){return `<div class="panel" id="invz"><div class="inv-h" style="align-items:center"><h3 style="margin:0">Autres factures</h3><label class="btn sm" for="invf" role="button" tabindex="0">Déposer des factures</label><input type="file" id="invf" accept="application/pdf,image/*" multiple style="display:none"></div><p class="note" id="invst" role="status" style="margin:6px 0 0">${esc(ui.invMsg||'')}</p>${invQHTML()}</div>`}
+/* Ce qui reste à vérifier ou à compléter, recalculé pendant la saisie */
+function invChk(){
+  const k=ui.inv,d=ui.draft;if(!k||!d)return [];const f=k.f,achat=k.type==='achat',o=[],add=(c,t,fld)=>o.push({c,t,fld});
+  add(f.name?'ok':'warn',f.name?`${achat?'Fournisseur':'Client'} : ${f.name}${f.match?' (déjà connu)':''}`:`${achat?'Fournisseur':'Client'} non lu : indiquez-le dans le libellé`,f.name?'':'e-lib');
+  if(!okDate(d.date))add('no','Date de l’écriture à saisir','e-date');
+  else if(d.date<=S.lock)add('no','Date dans la période validée (jusqu’au '+fd(S.lock)+')','e-date');
+  else if(!fyOf(d.date))add('no','Aucun exercice ne couvre le '+fd(d.date),'e-date');
+  else if(!f.date&&!k.dateSet)add('warn','Date non lue sur la facture : la date proposée est à corriger','e-date');
+  else if(k.dateOut&&!k.dateSet)add('warn','Date de facture '+fd(f.date)+' hors des exercices ouverts : date proposée à vérifier','e-date');
+  else add('ok','Date : '+fd(d.date));
+  add(d.ref.trim()?'ok':'warn',d.ref.trim()?'N° de facture : '+d.ref.trim():'N° de facture non lu : saisissez-le','e-ref');
+  const li=d.lines.findIndex(l=>achat?/^[62]/.test(l.a.trim())||(!l.a.trim()&&toC(l.d)):(/^7/.test(l.a.trim())||(!l.a.trim()&&toC(l.c)))),la=li>=0?d.lines[li].a.trim():'';
+  if(li<0||!la)add('no',(achat?'Compte de charge':'Compte de produit')+' à choisir'+(achat?' : il sera mémorisé pour ce fournisseur':''),'li'+(li<0?0:li));
+  else if(!AM.has(la))add('no','Compte '+la+' absent du plan : créez-le dans Paramètres ou choisissez-en un autre','li'+li);
+  else if(k.src==='contenu'&&la===k.acc)add('warn','Compte '+la+' '+lab(la)+' deviné d’après la facture : vérifiez-le (il sera mémorisé)','li'+li);
+  else add('ok','Compte : '+la+' '+lab(la)+(k.src==='mémoire'&&la===k.acc?' (mémorisé pour ce tiers)':''));
+  let D=0,C=0;for(const l of d.lines){D+=toC(l.d);C+=toC(l.c)}
+  if(f.ttc==null)add('no','Montant non lu : saisissez les montants');
+  else if(D!==C)add('no','Écriture déséquilibrée : écart de '+eur(Math.abs(D-C)));
+  else if(D!==f.ttc)add('warn','Total '+eur(D)+' différent du TTC lu sur la facture ('+eur(f.ttc)+')');
+  else add('ok','Montants : HT '+(f.ht!=null?eur(f.ht):'—')+' · TVA '+(f.tva!=null?eur(f.tva):'—')+' · TTC '+eur(f.ttc));
+  if(f.ttc!=null&&(f.ht==null||f.tva==null||f.ht+f.tva!==f.ttc))add('warn','HT et TVA non trouvés de façon sûre : vérifiez-les sur la facture');
+  if(f.rate==='mixte')add('warn','Plusieurs taux de TVA sur la facture : vérifiez le montant de TVA');
+  if(invDup(k))add('no','Facture peut-être déjà saisie (même n° et même montant)');else if(invDupQ(k))add('warn','Même facture déposée deux fois dans la liste');
+  for(const n of f.notes||[])if(!/date non|numero de facture non|ht et tva non|aucun texte/i.test(FX.norm(n)))add('warn',n);
+  return o;
+}
+function invChkHTML(){const L=invChk(),n=L.filter(x=>x.c!=='ok').length;
+  return `<div class="panel" id="invchk" style="padding-top:12px;padding-bottom:4px"><h3 style="margin:0 0 6px">${n?`À vérifier ou compléter : ${n}`:'Tout est renseigné'}</h3><ul class="chk live">${L.map(x=>`<li class="${x.c==='ok'?'':x.c}">${esc(x.t)}</li>`).join('')}</ul></div>`}
+function invChkUI(){
+  if(!ui.inv)return;const e=$('#invchk');if(e)e.outerHTML=invChkHTML();
+  const miss=new Set(invChk().filter(x=>x.c!=='ok'&&x.fld).map(x=>x.fld));
+  for(const id of ['e-date','e-ref','e-lib']){const i=$('#'+id);if(i)i.classList.toggle('miss',miss.has(id))}
+  document.querySelectorAll('#lb input[data-k=a]').forEach(i=>i.classList.toggle('miss',miss.has('li'+i.dataset.li)));
+}
+/* Aperçu du justificatif à droite : rendu une fois par fichier, puis réutilisé */
+let pvTok=0;
+async function invPv(){
+  const box=$('#invpv');if(!box)return;const id=box.dataset.id,z=ui.pvZ||100;
+  const place=()=>{box.innerHTML='';ui.pvNode.style.width=z+'%';box.appendChild(ui.pvNode);const a=$('#pvopen');if(a&&ui.pvUrl){a.href=ui.pvUrl;a.download=ui.pvName}};
+  if(ui.pvFor===id&&ui.pvNode){place();return}
+  const t=++pvTok,list=ui.inv?[ui.inv.meta]:(ui.draft.pj||[]),m=list.find(x=>x.id===id);if(!m)return;
+  try{const r=await pjGet(m);if(t!==pvTok)return;if(!r){box.innerHTML='<p class="err">Fichier introuvable sur cet appareil.</p>';return}
+    const n=document.createElement('div');await FX.preview(r,n,10,2);if(t!==pvTok)return;
+    if(ui.pvUrl)URL.revokeObjectURL(ui.pvUrl);ui.pvUrl=URL.createObjectURL(new Blob([r.buf],{type:r.type}));ui.pvName=r.name;ui.pvNode=n;ui.pvFor=id;if($('#invpv')===box)place()}
+  catch(e){if(t===pvTok)box.innerHTML='<p class="err">Aperçu impossible : '+esc(e.message||String(e))+'.</p>'}
 }
 function invPanel(){
   if(!FX)return '';invQ();const k=ui.inv;let sum='';
@@ -1041,6 +1112,9 @@ const ACT={
   dosDelAsk(b){ui.dosDel=b.dataset.id;render()},dosDelNo(){ui.dosDel=null;render()},dosDelOk(b){dosDel(b.dataset.id)},
   invType(b){if(!ui.inv)return;ui.inv.type=b.dataset.t;invQKeep();invApply();render()},
   invDrop(){const k=ui.inv;if(!k)return;ui.invQL=invQ().filter(x=>x!==k);invQKeep();ui.inv=null;ui.draft=blank();invNext();render();pjForget(k.meta)},
+  invPrev(){const Q=invQ(),i=Q.indexOf(ui.inv),k=[...Q.slice(0,i)].reverse().concat([...Q.slice(i+1)].reverse()).find(x=>x.st==='prête');if(k){invOpen(k);render()}},
+  pvZ(b){const d=+b.dataset.d;ui.pvZ=d?Math.max(50,Math.min(300,(ui.pvZ||100)+d)):100;const n=ui.pvNode,l=$('#pvzl');if(n&&$('#invpv')?.contains(n)){n.style.width=ui.pvZ+'%';if(l)l.textContent=ui.pvZ+' %'}else render()},
+  pvI(b){ui.pvI=Math.max(0,(ui.pvI||0)+ +b.dataset.d);render()},
   invSkip(){const Q=invQ(),i=Q.indexOf(ui.inv),k=[...Q.slice(i+1),...Q.slice(0,i)].find(x=>x.st==='prête');if(k){invOpen(k);render()}},
   invPick(b){const k=invQ().find(x=>x.id===b.dataset.id);if(!k||k.st!=='prête')return;if(!ui.inv&&!draftEmpty()&&!confirm('Remplacer l’écriture en cours de saisie par cette facture ?'))return;invOpen(k);render();$('#e-date')?.scrollIntoView({block:'center'})},
   invSee(b){const k=invQ().find(x=>x.id===b.dataset.id);if(k){ui.pjv={list:[k.meta],i:0};render()}},
@@ -1140,8 +1214,8 @@ root.addEventListener('dragover',e=>{const z=e.target.closest('#invz');if(z){e.p
 root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
 root.addEventListener('drop',e=>{const z=e.target.closest('#invz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)invFiles(f)});
 root.addEventListener('input',e=>{const t=e.target;
-  if(t.dataset.f){ui.draft[t.dataset.f]=t.value}
-  else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){const s=$('#al'+t.dataset.li);if(s)s.textContent=lab(t.value.trim())}totalsUI()}
+  if(t.dataset.f){ui.draft[t.dataset.f]=t.value;if(t.dataset.f==='date'&&ui.inv)ui.inv.dateSet=true;invChkUI()}
+  else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){const s=$('#al'+t.dataset.li);if(s)s.textContent=lab(t.value.trim())}totalsUI();invChkUI()}
   else if(t.id==='fq'){ui.fq=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
 root.addEventListener('change',async e=>{const t=e.target;
