@@ -8,7 +8,7 @@
    PICTURE monthly produits/charges chart on the dashboard; the live balanced entry grid on Saisie
    COLOUR navy #0b1433 ground in both themes, panels #121d48, teal #4fc1c6, red #ff6a4d, yellow #f7e463, blue #3b4fd8
    TYPE Red Hat Display 800 + Red Hat Text
-   LAYOUT top band with company and tabs; laptop: finding, KPI strip, wide chart, two panels; phone: one column */
+   LAYOUT left column with grouped sections, top band with company; laptop: finding, KPI strip, wide chart, two panels; phone: one column */
 :root{color-scheme:dark;--bg:#0b1433;--pn:#121d48;--pn2:#1a2660;--ln:#2a3772;--ink:#eef1ff;--mu:#aab4de;--tl:#4fc1c6;--rd:#ff6a4d;--yl:#f7e463;--bl:#3b4fd8}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -18,15 +18,24 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;lett
 h1{font-size:clamp(24px,3vw,32px)}
 h2{font-size:clamp(26px,3.4vw,40px);text-wrap:balance}
 h3{font-size:19px;margin-bottom:12px}
-.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.band{padding-left:max(2.4vw,16px);padding-right:max(2.4vw,16px)}
 .top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;padding-top:20px;padding-bottom:12px;background:var(--pn)}
 .top p{margin:4px 0 0;color:var(--mu)}
 .st{font-size:14px;color:var(--mu)}
 .st.ok::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tl);margin-right:8px}
-.tabs{display:flex;gap:2px;background:var(--pn);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5;overflow-x:auto}
-.tabs a{flex:none;color:var(--mu);text-decoration:none;padding:12px 12px 10px;font-weight:500;border-bottom:3px solid transparent}
-.tabs a:hover{color:var(--ink)}
-.tabs a[aria-current]{color:var(--ink);border-color:var(--yl)}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh;align-items:start}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--pn);border-right:1px solid var(--ln);padding:16px 10px 24px;z-index:6}
+.side a,.side .grp{display:flex;align-items:center;width:100%;min-height:42px;padding:6px 12px;border-radius:6px;color:var(--mu);text-decoration:none;font-weight:500;font-size:16px;white-space:normal}
+.side a:hover,.side .grp:hover{color:var(--ink);background:var(--pn2)}
+.side a[aria-current]{color:var(--ink);background:var(--pn2);font-weight:700;box-shadow:inset 3px 0 var(--yl)}
+.side .grp{justify-content:space-between;background:none;border:0;color:var(--ink);margin-top:6px;text-align:left}
+.side .grp::after{content:"";width:8px;height:8px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(-45deg);margin-right:4px;flex:none}
+.side .grp[aria-expanded=true]::after{transform:rotate(45deg) translate(-2px,-2px)}
+.side ul{list-style:none;margin:2px 0 4px 12px;padding:0 0 0 6px;border-left:1px solid var(--ln)}
+.side .bdg{margin-left:auto;background:var(--yl);color:#1a1a00;border-radius:999px;font-size:12px;font-weight:700;padding:0 7px;line-height:19px}
+.mbar{display:none}
+@media(max-width:900px){.app{display:block}.mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:7;background:var(--pn);border-bottom:1px solid var(--ln);height:52px}.mbar button{min-height:40px}.mbar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side{display:none;position:fixed;top:52px;left:0;right:0;bottom:0;height:auto;border:0}.app.open .side{display:block}}
 main{max-width:1300px;margin:0 auto;padding-top:28px;padding-bottom:64px}
 .scroll{overflow-x:auto}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 20px;margin-bottom:20px}
@@ -71,7 +80,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 button.sm,.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .split-l>*+*{margin-top:16px}
-.split-r{position:sticky;top:56px;height:calc(100vh - 70px);display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+.split-r{position:sticky;top:12px;height:calc(100vh - 24px);display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:10px;overflow:hidden}
 .pv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--ln)}
 .pv-bar b{flex:1;min-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .pv{flex:1;overflow:auto;background:#3a4258;padding:10px;overscroll-behavior:contain}
@@ -79,9 +88,9 @@ button.sm,.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
 .miss{outline:2px solid var(--yl);outline-offset:1px}
 .chk.live li{padding:4px 0 4px 26px}
 main.wide{max-width:none}
-@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.split-r{order:-1;top:47px;height:42vh;z-index:4}}
+@media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}.split-r{order:-1;top:52px;height:42vh;z-index:4}}
 .inv-h{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
-#invz.drag{outline:2px dashed var(--tl);outline-offset:-6px}
+#invz.drag,#relz.drag{outline:2px dashed var(--tl);outline-offset:-6px}
 .inv-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:6px;overflow:hidden;margin:10px 0}
 .inv-g div{background:var(--pn);padding:8px 10px}.inv-g span{display:block;font-size:12px;color:var(--mu)}.inv-g b{font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
@@ -104,8 +113,8 @@ button.dg{color:#ffc0b2;border-color:#8a3a3a}
 .empty{padding:28px;text-align:center;color:var(--mu)}
 @media(prefers-reduced-motion:no-preference){main{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:820px){.cols,.cols.wide{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1336px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1040px){.cols,.cols.wide{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.k3{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.fig{min-height:250px}.panel{padding:14px}}
 .todo{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 20px}
 .todo a{color:var(--ink);background:#33300f;border:1px solid #8a7a24;padding:6px 12px;border-radius:999px;text-decoration:none;font-size:14px}
@@ -123,10 +132,12 @@ tr.sub>td{background:#0e1842;padding:12px}
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);vertical-align:-4px;margin-right:8px}
 .ck{display:flex;align-items:center;color:var(--ink);font-size:15px}
 .stack3>*+*{margin-top:20px}
+.rl td{vertical-align:middle}.rl input[list]{min-height:36px;width:7em;padding:4px 8px}.rl select{min-height:36px;padding:4px 8px;font-size:14px;max-width:22em}.rl .al{min-height:0}.rl tr.off td{opacity:.62}.rl tr.off td:first-child,.rl tr.off td:last-child{opacity:1}
 </style></head><body><div id="root"><p class="band" style="padding-top:32px">Chargement du logiciel comptable…</p></div>
 <script src="comptes-annuels.js"></script>
 <script src="factures.js"></script>
 <script src="robot.js"></script>
+<script src="releves.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -151,7 +162,15 @@ const d360d=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*360+(+b.slice(5,7)-+a.slice(5,7
 const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5+1)/30.4375));
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
-const TABS=[['tableau','Tableau de bord'],['saisie','Saisie'],['robot','Robot'],['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance'],['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['echanges','Imports et FEC'],['dossiers','Dossiers'],['exercices','Exercices et balances'],['plan','Paramètres']];
+/* Menu de gauche : rubriques regroupées par catégorie, chaque catégorie s'ouvre et se ferme */
+const MENU=[['',[['tableau','Tableau de bord']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
+const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
+let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
+const moGrp=h=>(MENU.find(g=>g[1].some(t=>t[0]===h))||[''])[0],moKeep=()=>{try{localStorage.setItem(MK,JSON.stringify(MO))}catch(e){}};
+const moShow=h=>{const g=moGrp(h);if(g&&!MO.includes(g)){MO.push(g);moKeep()}};
+moShow(location.hash.slice(1));
+const menuHTML=tab=>{const nb=RQ.filter(r=>r.dos===DOS.cur||!r.dos).length,a=([h,l])=>`<a href="#${h}"${h===tab?' aria-current="page"':''}>${l}${h==='banque'&&nb?`<span class="bdg" aria-label="${nb} à traiter">${nb}</span>`:''}</a>`;
+  return MENU.map(([g,L],i)=>!g?L.map(a).join(''):`<button type="button" class="grp" id="mg${i}" data-act="menuGrp" data-g="${esc(g)}" aria-expanded="${MO.includes(g)}" aria-controls="ml${i}">${esc(g)}</button><ul id="ml${i}"${MO.includes(g)?'':' hidden'}>${L.map(t=>`<li>${a(t)}</li>`).join('')}</ul>`).join('')};
 const PCG=[['101','Capital social'],['106','Réserves'],['120','Résultat de l’exercice (bénéfice)'],['129','Résultat de l’exercice (perte)'],['164','Emprunts bancaires'],['205','Concessions, brevets, logiciels'],['2154','Matériel industriel'],['2182','Matériel de transport'],['2183','Matériel de bureau et informatique'],['2184','Mobilier'],['2805','Amortissements concessions, brevets, logiciels'],['28154','Amortissements matériel industriel'],['28182','Amortissements matériel de transport'],['28183','Amortissements matériel de bureau et informatique'],['28184','Amortissements mobilier'],['401','Fournisseurs'],['404','Fournisseurs d’immobilisations'],['411','Clients'],['421','Personnel, rémunérations dues'],['431','Sécurité sociale'],['44562','TVA déductible sur immobilisations'],['44566','TVA déductible sur biens et services'],['44571','TVA collectée'],['471','Compte d’attente'],['512','Banque'],['530','Caisse'],['601','Achats de matières premières'],['606','Achats non stockés, fournitures'],['613','Locations'],['616','Primes d’assurance'],['622','Honoraires'],['623','Publicité'],['625','Déplacements, missions'],['626','Frais postaux et télécoms'],['627','Services bancaires'],['641','Rémunérations du personnel'],['645','Charges de sécurité sociale'],['661','Charges d’intérêts'],['657','Valeurs comptables des immobilisations incorporelles et corporelles cédées'],['675','Valeurs comptables des éléments d’actif cédés'],['6811','Dotations aux amortissements des immobilisations'],['706','Prestations de services'],['707','Ventes de marchandises'],['757','Produits des cessions d’immobilisations incorporelles et corporelles'],['758','Produits divers de gestion'],['775','Produits des cessions d’éléments d’actif']];
 const JDEF={VT:'Ventes',AC:'Achats',BQ:'Banque',OD:'Opérations diverses',AN:'À-nouveaux',RB:'Reprise de balance'};
 const OPS=[['Facture de vente','VT','706','v'],['Facture d’achat','AC','606','a'],['Dépense payée par banque','BQ','626','d'],['Encaissement client','BQ','','e'],['Règlement fournisseur','BQ','','p']];
@@ -165,6 +184,7 @@ const dKey=id=>id==='d1'?'compta-v1':'compta-v1:'+id,dPath=id=>id==='d1'?'donnee
 const dosKeep=()=>{try{localStorage.setItem(DK,JSON.stringify(DOS))}catch(e){}};
 const dosCur=()=>DOS.list.find(d=>d.id===DOS.cur);
 let KEY=dKey(DOS.cur);
+const RQK='compta-relq';let RQ=[];try{const q=JSON.parse(localStorage.getItem(RQK)||'[]');if(Array.isArray(q))RQ=q}catch(e){}
 
 function sample(){
   let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
@@ -205,7 +225,7 @@ function sample(){
 function migrate(o){
   o.journals=o.journals||{};for(const k in JDEF)if(!o.journals[k])o.journals[k]=JDEF[k];
   o.assets=o.assets||[];o.aseq=o.aseq||o.assets.reduce((m,a)=>Math.max(m,a.id),0);
-  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];o.robot=o.robot&&Array.isArray(o.robot.ex)?o.robot:{ex:[],franchise:false};
+  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];o.banques=Array.isArray(o.banques)?o.banques:[];o.robot=o.robot&&Array.isArray(o.robot.ex)?o.robot:{ex:[],franchise:false};
   const have=new Set(o.accounts.map(a=>a[0]));for(const a of PCG)if(!have.has(a[0]))o.accounts.push(a.slice());
   for(const e of o.entries)if(!e.pd)e.pd=e.date;
   if(!Array.isArray(o.fy)||!o.fy.length){const ys=[...o.entries.map(e=>e.date.slice(0,4)),String(o.year||'').slice(0,4)||today().slice(0,4)].filter(y=>/^\d{4}$/.test(y)).sort();
@@ -225,7 +245,7 @@ if(dosCur().name!==S.company&&!fresh){dosCur().name=S.company;dosKeep()}
 
 const lab=a=>AM.get(a)||'';
 const blank=()=>({date:inFY(FY(),today())&&today()>S.lock?today():'',pd:'',j:'VT',ref:'',lib:'',lines:[{a:'',d:'',c:''},{a:'',d:'',c:''}]});
-const ui={draft:null,edit:null,gl:'512',fq:'',fj:'',fm:'',flash:'',del:null,clr:false,val:null,openA:null,ces:null,fec:null,bank:null,bal:null,fyEdit:null,fyClose:null};
+const ui={draft:null,edit:null,gl:'512',fq:'',fj:'',fm:'',flash:'',del:null,clr:false,val:null,openA:null,ces:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null};
 const FY=()=>S.fy.find(f=>f.e===S.year)||S.fy[S.fy.length-1];
 const fyOf=d=>S.fy.find(f=>d>=f.s&&d<=f.e)||null;
 const fyPrev=f=>S.fy[S.fy.indexOf(f)-1]||null,fyNext=f=>S.fy[S.fy.indexOf(f)+1]||null;
@@ -320,7 +340,7 @@ function cede(a,date,price){
   if(!okDate(date))return 'Indiquez la date de cession.';
   if(date<=S.lock)return 'Cette date est dans une période validée (jusqu’au '+fd(S.lock)+').';
   if(date<a.date)return 'La cession ne peut pas précéder la mise en service.';
-  if(!fyOf(date))return 'Aucun exercice ne couvre cette date : créez-le dans l’onglet Exercices et balances.';
+  if(!fyOf(date))return 'Aucun exercice ne couvre cette date : créez-le dans la rubrique Exercices et balances.';
   a.out={date,price};const Y=fyOf(date).e,r=rowY(a,Y),dot=r?r.dot:0,cum=cumEnd(a,Y),vnc=a.base-cum,n=a.am||ensureAm(a.acc);
   need('6811');need('657');need('757');const bk=pref('512');
   const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push([bk,price,0],['757',0,price]);
@@ -371,7 +391,7 @@ function parseFEC(txt){
   E.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);return {E,U,acc,jr,bad};
 }
 function parseCSV(t){
-  const first=t.split(/\r?\n/,1)[0],sep=[';','\t',','].map(s=>[s,first.split(s).length]).sort((a,b)=>b[1]-a[1])[0][0],rows=[];let row=[],f='',q=false;
+  const first=t.split(/\r?\n/,15),sep=[';','\t',','].map(s=>[s,Math.max(...first.map(l=>l.split(s).length))]).sort((a,b)=>b[1]-a[1])[0][0],rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];
     if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
     else if(ch==='"')q=true;else if(ch===sep){row.push(f);f=''}
@@ -379,21 +399,70 @@ function parseCSV(t){
   row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rows;
 }
 const pDate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/);if(m)return (m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);return ''};
-function bankSetup(rows){
-  let h=rows.findIndex(r=>r.length>=3&&r.some(c=>/date/i.test(c)));const H=h>=0?rows[h].map(c=>c.trim().toLowerCase()):[];
-  const f=(re,no)=>H.findIndex((c,i)=>re.test(c)&&i!==no);const dc=Math.max(0,f(/date/));
-  const map={date:dc,lib:f(/libell|descr|intitul|opération|operation|détail|detail/,dc),amt:f(/montant|amount/),deb:f(/débit|debit/),cre:f(/crédit|credit/)};
-  if(map.lib<0)map.lib=1;if(map.amt<0&&(map.deb<0||map.cre<0))map.amt=2;
-  if(map.amt>=0&&map.deb>=0&&map.cre>=0)map.amt=-1;
-  return {rows,h,map,acc:'512',cp:'471'};
-}
-function bankOps(){
-  const B=ui.bank,m=B.map,rules=S.rules.split('\n').map(l=>l.split('=')).filter(p=>p.length===2).map(([k,v])=>[k.trim().toLowerCase(),v.trim()]).filter(([k,v])=>k&&AM.has(v));
-  const seen=new Set();for(const e of S.entries)for(const [a,d,c] of e.lines)if(a===B.acc)seen.add(e.date+'|'+(d-c));
-  return B.rows.slice(B.h+1).map(r=>{const date=pDate(r[m.date]),lib=String(r[m.lib]??'').replace(/\s+/g,' ').trim().slice(0,80),amt=m.amt>=0?toC(r[m.amt]):toC(r[m.cre])-Math.abs(toC(r[m.deb]));
-    const rule=rules.find(([k])=>lib.toLowerCase().includes(k)),cp=rule?rule[1]:B.cp;
-    const st=!date||!amt?'skip':date<=S.lock?'lock':!fyOf(date)?'nofy':seen.has(date+'|'+amt)?'dup':'ok';return {date,lib,amt,cp,st}}).filter(o=>o.st!=='skip');
-}
+/* ---------- Relevés bancaires (releves.js) : file d'attente de l'appareil, classée par dossier ---------- */
+const REL=window.Releves||null;
+const BLAB={'437':'Autres organismes sociaux','4421':'Prélèvements à la source','44551':'TVA à décaisser','444':'État, impôts sur les bénéfices','63511':'Contribution économique territoriale','58':'Virements internes','580':'Virements internes','530':'Caisse','164':'Emprunts bancaires'};
+const rqKeep=()=>{try{localStorage.setItem(RQK,JSON.stringify(RQ));return true}catch(e){return false}};
+/* Comptes bancaires connus, tous dossiers confondus */
+function bkKnown(){return DOS.list.flatMap(d=>{let o=S;if(d.id!==DOS.cur)try{o=JSON.parse(localStorage.getItem(dKey(d.id))||'null')}catch(e){o=null}return (o&&Array.isArray(o.banques)?o.banques:[]).map(b=>({...b,dos:d.id}))})}
+const dosName=id=>{const d=DOS.list.find(x=>x.id===id);return d?(id===DOS.cur?S.company:d.name)||'Sans nom':''};
+const cptTxt=k=>k?[k.b,k.g,k.c].filter(Boolean).join(' '):'';
+async function bkFiles(files){
+  if(!REL)return;const M=[],K=bkKnown();let n=0;
+  for(const f of [...files]){try{if(f.size>15e6)throw 'fichier trop volumineux.';const O=REL.lire(await readText(f),f.name,parseCSV);
+      for(const r of O){if(!/^(EUR|978)?$/.test(r.cur)){M.push(f.name+' : compte en '+r.cur+' ignoré, seuls les euros sont gérés.');continue}
+        const sig=JSON.stringify([r.cpt,r.ops]);if(RQ.some(q=>JSON.stringify([q.cpt,q.src])===sig)){M.push(f.name+' : relevé déjà en attente.');continue}
+        const H=K.filter(b=>REL.meme(b,r.cpt)),same=RQ.find(q=>q.dos&&REL.meme(q.cpt,r.cpt)),hd=[...new Set(H.map(b=>b.dos))];
+        const dos=hd.length===1?hd[0]:hd.length?'':same?same.dos:DOS.list.length===1?DOS.cur:'';
+        RQ.push({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),file:f.name.slice(0,80),fmt:r.fmt,cc:!!r.cc,cpt:r.cpt,dos,acc:hd.length===1?H[0].acc:'',src:r.ops,ops:r.ops.map(o=>({...o})),mal:r.mal,s1:r.s1,ecart:r.ecart||0,trou:!!r.trou,...(r.rows?{rows:r.rows,h:r.h,m:r.m}:{})});n++}
+    }catch(e){M.push(f.name+' : '+(typeof e==='string'?e:'fichier illisible.'))}}
+  if(!rqKeep())M.push('Stockage du navigateur plein : ces relevés seront perdus si vous fermez la page.');
+  const c=RQ.filter(r=>r.dos===DOS.cur);if(!c.some(r=>r.id===ui.rel))ui.rel=c[0]?.id||null;ui.relMsg=M;ui.flash=n?n+' relevé'+(n>1?'s':'')+' lu'+(n>1?'s':'')+'.':'';render()}
+const bkCur=()=>{const L=RQ.filter(r=>r.dos===DOS.cur);return L.find(r=>r.id===ui.rel)||L[0]||null};
+function bkAcc(it){if(it.acc&&AM.has(it.acc))return it.acc;const L=S.accounts.map(a=>a[0]).filter(a=>/^51[2-7]/.test(a)),used=new Set(S.banques.map(b=>b.acc)),d=detailed('512').find(a=>!used.has(a))||L.find(a=>!used.has(a));return d||''}
+/* Factures sans règlement : chaque règlement solde la facture qu'il désigne, sinon celle de même montant qui lui ressemble le plus */
+function bkFac(){
+  const F=[],P=[];for(const e of S.entries){if(/^(AN|RB)$/.test(e.j))continue;for(const [a,d,c] of e.lines){const k=/^40[1-5]/.test(a)?1:/^41[1-6]/.test(a)?-1:0;if(!k)continue;const v=(c-d)*k;
+      if(v>0)F.push({id:e.id,a,v,k,date:e.pd||e.date,ref:e.ref,lib:e.lib});else P.push({pay:e.pay,a,v:-v,k,date:e.date,l:e.lib+' '+e.ref})}}
+  const N=new Map();for(const t of S.tiers)if(t.ta)N.set(t.ta,[...(N.get(t.ta)||[]),t]);
+  const by=new Map();for(const f of F){const k=f.k+'|'+f.v;by.set(k,[...(by.get(k)||[]),f])}
+  const done=new Set();for(const p of P)if(p.pay){const f=(by.get(p.k+'|'+p.v)||[]).find(f=>f.id===p.pay);if(f){done.add(f);p.ok=1}}
+  for(const p of P){if(p.ok)continue;const L=(by.get(p.k+'|'+p.v)||[]).filter(f=>!done.has(f)&&f.a.slice(0,2)===p.a.slice(0,2));if(!L.length)continue;
+    L.sort((x,y)=>(y.a===p.a)-(x.a===p.a)||REL.lien(p,y)-REL.lien(p,x)||(x.date<y.date?-1:1));done.add(L[0])}
+  return {get:(k,v)=>(by.get(k+'|'+v)||[]).filter(f=>!done.has(f))}}
+/* Proposition pour chaque opération du relevé ; rien n'est écrit ici */
+function bkPlan(it){
+  const acc=bkAcc(it),X=new Map(),near=[];if(acc)for(const e of S.entries)for(const [a,d,c] of e.lines)if(a===acc){const k=e.date+'|'+(d-c),x={l:e.lib.toLowerCase(),e,v:d-c};X.set(k,[...(X.get(k)||[]),x]);near.push(x)}
+  const dup=new Map(),used=new Set(),take=(i,o,f)=>{const x=(X.get(o.d+'|'+o.a)||[]).find(x=>!used.has(x)&&f(x));if(x){used.add(x);dup.set(i,x)}};
+  it.ops.forEach((o,i)=>take(i,o,x=>x.l===o.l.slice(0,80).toLowerCase()));it.ops.forEach((o,i)=>{if(!dup.has(i))take(i,o,()=>true)});
+  const inS=new Set(near.filter(x=>x.e.src==='rel'));
+  const fac=bkFac(),pris=new Set(it.ops.map(o=>o.fac).filter(Boolean)),cnt=useCount();
+  const rules=S.rules.split('\n').map(l=>({l:l.trim(),p:l.split('=')})).filter(x=>x.p.length===2).map(x=>({k:x.p[0].trim().toLowerCase(),a:x.p[1].trim(),std:RULES.split('\n').includes(x.l)})).filter(x=>x.k&&AM.has(x.a));
+  const ex=S.sample?[]:S.entries.filter(e=>e.src==='rel'&&e.lines.length===2).slice(-1500).map(e=>{const b=e.lines.find(l=>/^5[13]/.test(l[0])),x=e.lines.find(l=>l!==b);return b&&x&&!/^47/.test(x[0])?{m:REL.mots(e.lib),s:b[1]?1:-1,a:x[0],t:e.lib.slice(0,40)}:null}).filter(Boolean);
+  const cp=n=>{const d=detailed(n,cnt);if(d.length)return d[0];if(AM.has(n)||!/^6/.test(n))return n;const g=n.slice(0,3);return cnt[g]?g:n};
+  return it.ops.map((o,i)=>{
+    const r={i,o,a:'',why:'',sur:false,fac:null,F:[]};let st='ok',note='';
+    if(o.d<=S.lock){st='lock';note='Période validée'}else if(!fyOf(o.d)){st='nofy';note='Hors exercice : créez-le dans Exercices et balances'}
+    else if(dup.has(i)){st='dup';note='Doublon probable : déjà en compte à cette date'}
+    else{const t=Date.parse(o.d),x=near.find(x=>!used.has(x)&&!inS.has(x)&&x.v===o.a&&Math.abs(Date.parse(x.e.date)-t)<=5*864e5);if(x){used.add(x);st='near';note='Peut-être déjà saisie le '+fd(x.e.date)+' : « '+x.e.lib.slice(0,40)+' »'}}
+    r.st=st;r.note=note;
+    r.F=fac.get(o.a<0?1:-1,Math.abs(o.a)).filter(f=>(!pris.has(f.id)||f.id===o.fac)&&f.date<=addD(o.d,10)).map(f=>({...f,s:REL.lien(o,{ref:f.ref,lib:f.lib,nom:(S.tiers.find(t=>t.kw&&f.lib.toLowerCase().includes(t.kw))||{}).n})})).sort((a,b)=>b.s-a.s||(a.date<b.date?-1:1));
+    const f=o.fac?r.F.find(f=>f.id===o.fac):o.fac===0||o.cp||st==='dup'||st==='lock'?null:r.F[0]&&r.F[0].s>=2?r.F[0]:null;
+    if(o.cp){r.a=o.cp;r.why='Votre choix';r.sur=true}
+    else if(f){r.fac=f;pris.add(f.id);r.a=f.a;r.sur=f.s>=2;r.why=o.fac?'Votre choix':f.s===3?'Numéro de facture et montant identiques':'Même tiers, même montant'}
+    else{const low=o.l.toLowerCase(),R=rules.find(x=>low.includes(x.k)),nw=REL.mots(o.l),T=S.tiers.find(t=>t.ta&&(t.type==='vente')===(o.a>0)&&t.kw&&t.kw.split(' ').filter(w=>w.length>=4).some(w=>nw.includes(w))),m=REL.souvenir(o,ex),y=REL.type(o),k=!RB||o.a>0?null:RB.choisir([[FX.norm(o.l),2]],o.l,[]);
+      if(R&&!(R.std&&T)){r.a=R.a;r.why='Règle « '+R.k.toUpperCase()+' »';r.sur=true}
+      else if(T&&AM.has(T.ta)){r.a=T.ta;r.why=(o.a>0?'Client':'Fournisseur')+' connu : aucune facture de ce montant, à saisir si elle manque'}
+      else if(m&&AM.has(m.a)){r.a=m.a;r.why='Comme « '+m.t+' »';r.sur=true}
+      else if(y){r.a=cp(y[2]==='58'?'580':y[2]);r.why=y[3][0].toUpperCase()+y[3].slice(1);r.sur=y[2]!=='164'}
+      else if(k&&k.conf!=='faible'){r.a=cp(k.a);r.why='D’après le libellé'}
+      else{r.a=cp('471');r.why='Non reconnue : compte d’attente'}
+      if(r.F.length&&o.fac!==0)r.why='Facture possible, même montant : à choisir ci-dessous. '+r.why,r.sur=false}
+    r.lab=lab(r.a)||PL.get(r.a)||GLAB[r.a]||BLAB[r.a]||(RB&&RB.LAB[r.a])||'';
+    if(!/^[1-8]\d{2,7}$/.test(r.a)&&!AM.has(r.a))r.bad='Numéro de compte invalide';else if(!r.lab)r.bad='Compte absent du plan : créez-le dans Paramètres';else if(r.a===acc)r.bad='C’est le compte de la banque elle-même';
+    r.can=st!=='lock'&&st!=='nofy'&&!r.bad&&!!acc;r.on=r.can&&(o.on!=null?o.on:st==='ok');return r})}
+/* Solde comptable de la banque à une date */
+function bkSolde(acc,d){const f=fyOf(d);if(!f)return null;const an=S.entries.some(e=>e.j==='AN'&&e.date===f.s);let s=0;for(const e of S.entries)if(e.date<=d&&(!an||e.date>=f.s))for(const l of e.lines)if(l[0]===acc)s+=l[1]-l[2];return s}
 function genAN(Y){
   const f=fyOf(Y),nf=fyNext(f),d=nf?nf.s:addD(f.e,1),ny=nf?fyLab(nf):fyLab0({s:d,e:endAfter(d,12)});if(d<=S.lock)return 'L’exercice '+ny+' est déjà validé au '+fd(d)+' : impossible de générer les à-nouveaux.';
   const m=totals(e=>inFY(f,e.date)),L=[];let res=0;
@@ -500,11 +569,12 @@ const CA=window.ComptesAnnuels?window.ComptesAnnuels({S:()=>S,totals,lab:a=>lab(
 function render(){
   const tab=TABS.find(t=>t[0]===location.hash.slice(1))?.[0]||'tableau';
   AM=new Map(S.accounts);
-  root.innerHTML=`<header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
-<nav class="tabs band" aria-label="Sections">${TABS.map(([h,l])=>`<a href="#${h}"${h===tab?' aria-current="page"':''}>${l}</a>`).join('')}</nav>
-<main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main>
+  const sy0=$('.side')?.scrollTop||0;
+  root.innerHTML=`<div class="app"><nav class="side" id="side" aria-label="Rubriques">${menuHTML(tab)}</nav><div><div class="mbar band"><button type="button" data-act="menu" aria-expanded="false" aria-controls="side">Menu</button><b>${TABS.find(t=>t[0]===tab)[1]}</b></div><header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
+<main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main></div></div>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
+  $('.side').scrollTop=sy0;
   status();if(tab==='tableau')chart();if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
 }
 
@@ -520,6 +590,7 @@ V.tableau=()=>{
   if(pf&&S.entries.some(e=>inFY(pf,e.date))&&!S.entries.some(e=>e.j==='AN'&&inY(e)))T.push(['etats','À-nouveaux '+YL()+' à générer depuis '+fyLab(pf)]);
   if(today()>lf.e)T.push(['exercices','Exercice suivant à créer (le dernier se termine le '+fd(lf.e)+')']);
   if(today()>cf.e&&!cf.closed)T.push(['exercices','Exercice '+YL()+' terminé, à clôturer']);
+  {const q=RQ.filter(r=>r.dos===DOS.cur).length;if(q)T.push(['banque',q+' relevé'+(q>1?'s':'')+' bancaire'+(q>1?'s':'')+' à contrôler'])}
   if(!S.siren)T.push(['plan','SIREN à renseigner pour le FEC']);
   const K=[['Chiffre d’affaires HT',ca,last>=0?`${MOIS[+mo[last].k.slice(5)-1]} : ${eur(mo[last].p)}${evo!==null?` (${evo>0?'+':''}${evo} %)`:''}`:'Aucune vente'],['Charges',chg,'Classe 6'],['Résultat',res,res>=0?'Bénéfice':'Perte'],['Trésorerie',tre,'Banque et caisse'],['Clients à encaisser',cli,'Compte 411'],['TVA à reverser',tva,'Collectée moins déductible']];
   return `<div class="head"><div><h2>Résultat ${esc(YL())} : ${eur(res)}${last>=0?` sur ${last+1} mois`:''}</h2><p>${prod?`${res>=0?'Marge nette':'Perte'} de ${Math.abs(Math.round(res/prod*100))} % des produits. `:''}${cli?`${eur(cli)} de factures restent à encaisser.`:''}${S.sample?' Données d’exemple d’une SARL fictive : effacez-les dans Paramètres.':''}</p></div><a class="btn pri" href="#saisie">Nouvelle écriture</a></div>
@@ -670,30 +741,21 @@ V.etats=()=>{
 <div class="cols" style="margin-top:0"><div class="panel"><h3>Compte de résultat</h3><div class="scroll"><p class="note" style="margin:0">Produits</p>${tb(P,tp,'Total des produits')}<p class="note" style="margin:16px 0 0">Charges</p>${tb(Ch,tc,'Total des charges')}<table><tbody><tr class="tot"><td>Résultat net</td><td class="n ${res>=0?'ok':'bad'}">${eur(res)}</td></tr></tbody></table></div></div>
 <div class="panel"><h3>Bilan</h3><div class="scroll"><p class="note" style="margin:0">Actif (amortissements en déduction)</p>${tb(A,ta,'Total actif')}<p class="note" style="margin:16px 0 0">Passif</p>${tb(Pa,tpa,'Total passif')}</div><p class="${ta===tpa?'ok':'bad'} note">${ta===tpa?'Actif et passif sont égaux.':'Écart actif / passif : '+eur(Math.abs(ta-tpa))}</p></div></div>
 <div class="cols"><div class="panel"><h3>TVA de l’exercice</h3><div class="kpis k3" style="margin:0"><div class="kpi"><span>Collectée restant due</span><b>${eur(col)}</b></div><div class="kpi"><span>Déductible non imputée</span><b>${eur(ded)}</b></div><div class="kpi"><span>${col-ded>=0?'À reverser':'Crédit de TVA'}</span><b>${eur(Math.abs(col-ded))}</b></div></div></div>
-<div class="panel"><h3>Clôture et à-nouveaux</h3><p class="note" style="margin-top:0">Reporte au ${fd(nd)}, dans le journal AN, les soldes des comptes de bilan (classes 1 à 5) et le résultat ${esc(YL())} (120 bénéfice ou 129 perte, à affecter ensuite selon la décision des associés). Générez-les après la passation des dotations, avant de valider des écritures de ${esc(ny)}.${nf?'':' L’exercice suivant sera créé sur 12 mois ; ses dates se modifient dans l’onglet Exercices et balances.'}</p><p class="note">${an?(an.num?'À-nouveaux '+esc(ny)+' générés et validés.':'À-nouveaux '+esc(ny)+' générés (brouillard) : vous pouvez les régénérer.'):'À-nouveaux '+esc(ny)+' pas encore générés.'}</p>${an&&an.num?'':`<button data-act="an">${an?'Régénérer':'Générer'} les à-nouveaux ${esc(ny)}</button>`}</div></div>`;
+<div class="panel"><h3>Clôture et à-nouveaux</h3><p class="note" style="margin-top:0">Reporte au ${fd(nd)}, dans le journal AN, les soldes des comptes de bilan (classes 1 à 5) et le résultat ${esc(YL())} (120 bénéfice ou 129 perte, à affecter ensuite selon la décision des associés). Générez-les après la passation des dotations, avant de valider des écritures de ${esc(ny)}.${nf?'':' L’exercice suivant sera créé sur 12 mois ; ses dates se modifient dans la rubrique Exercices et balances.'}</p><p class="note">${an?(an.num?'À-nouveaux '+esc(ny)+' générés et validés.':'À-nouveaux '+esc(ny)+' générés (brouillard) : vous pouvez les régénérer.'):'À-nouveaux '+esc(ny)+' pas encore générés.'}</p>${an&&an.num?'':`<button data-act="an">${an?'Régénérer':'Générer'} les à-nouveaux ${esc(ny)}</button>`}</div></div>`;
 };
 
 V.echanges=()=>{
-  const Y=S.year,cf=FY(),k=fecChecks(Y),F=ui.fec,B=ui.bank;
+  const Y=S.year,cf=FY(),k=fecChecks(Y),F=ui.fec;
   let fecImp='';
   if(F){const nA=[...F.acc.keys()].filter(a=>!AM.has(a)).length,nJ=[...F.jr.keys()].filter(j=>!S.journals[j]).length,lk=F.E.filter(e=>e.date<=S.lock).length,nf=F.E.filter(e=>e.date>S.lock&&!fyOf(e.date)).length,ok=F.E.length-lk-nf;
     fecImp=`<div class="flash" style="display:block"><b>${esc(F.name)}</b> : ${F.E.length} écritures équilibrées${F.E.length?` du ${fd(F.E[0].date)} au ${fd(F.E[F.E.length-1].date)}`:''}, ${nA} compte${nA>1?'s':''} et ${nJ} journa${nJ>1?'ux':'l'} à créer.${F.U.length?` ${F.U.length} écritures déséquilibrées seront ignorées.`:''}${lk?` ${lk} écritures dans la période validée seront ignorées.`:''}${nf?` ${nf} écritures hors des exercices définis seront ignorées : créez d’abord les exercices correspondants dans Exercices et balances.`:''}${F.bad?` ${F.bad} lignes illisibles.`:''}
 <div class="acts" style="margin-top:10px">${ok?`<button class="pri" data-act="fecImp">Importer ${ok} écritures en brouillard</button>`:''}<button data-act="fecNo">Annuler</button></div></div>`}
-  let bank='';
-  if(B){const H=B.h>=0?B.rows[B.h]:B.rows[0].map((_,i)=>'Colonne '+(i+1)),sel=(key,label,opt)=>`<div><label for="bm-${key}">${label}</label><select id="bm-${key}" data-bm="${key}">${opt?'<option value="-1">Aucune</option>':''}${H.map((h,i)=>`<option value="${i}"${B.map[key]===i?' selected':''}>${esc(h||'Colonne '+(i+1))}</option>`).join('')}</select></div>`;
-    const ops=bankOps(),n=ops.filter(o=>o.st==='ok').length,st={ok:'À importer',dup:'Doublon probable',lock:'Période validée',nofy:'Hors exercice'};
-    bank=`<div class="grid" style="margin-top:12px">${sel('date','Colonne date')}${sel('lib','Colonne libellé')}${sel('amt','Colonne montant (signé)',1)}${B.map.amt<0?sel('deb','Colonne débit',1)+sel('cre','Colonne crédit',1):''}</div>
-<div class="grid" style="margin-top:12px"><div><label for="bk-acc">Compte de banque</label><select id="bk-acc">${S.accounts.filter(([a])=>/^5[13]/.test(a)).map(([a,l])=>`<option value="${esc(a)}"${a===B.acc?' selected':''}>${esc(a)} · ${esc(l)}</option>`).join('')}</select></div><div><label for="bk-cp">Contrepartie par défaut</label><input id="bk-cp" list="acs" value="${esc(B.cp)}"></div></div>
-<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Date</th><th>Libellé</th><th class="n">Montant</th><th>Contrepartie</th><th>Statut</th></tr></thead><tbody>${ops.slice(0,12).map(o=>`<tr><td class="n" style="text-align:left">${fd(o.date)}</td><td>${esc(o.lib)}</td><td class="n ${o.amt<0?'bad':'ok'}">${eur(o.amt)}</td><td class="acc">${esc(o.cp)}</td><td class="vt${o.st==='ok'?' ok':''}">${st[o.st]}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Aucune opération lisible : vérifiez les colonnes.</td></tr>'}</tbody></table></div>${ops.length>12?`<p class="note">… et ${ops.length-12} autres opérations.</p>`:''}
-<div class="acts" style="margin-top:12px">${n?`<button class="pri" data-act="bankImp">Importer ${n} opération${n>1?'s':''} en brouillard</button>`:''}<button data-act="bankNo">Annuler</button></div>`}
   return `<div class="head"><div><h2>Imports et fichier des écritures comptables</h2><p>Le FEC est exporté au format de l’article A.47 A-1 du livre des procédures fiscales : 18 colonnes séparées par des tabulations, encodage ISO-8859-15, écritures validées uniquement.</p></div></div>
 <div class="cols" style="margin-top:0"><div class="panel"><h3>Exporter le FEC ${esc(YL())}</h3><ul class="chk">${k.C.map(c=>`<li class="${c.c}">${esc(c.txt)}</li>`).join('')}</ul>
 <button class="pri" data-act="fec"${k.ok?'':' disabled'}>Télécharger ${esc((S.siren||'SIREN')+'FEC'+ymd(Y)+'.txt')}</button><p class="note">Exercice du ${fd(cf.s)} au ${fd(cf.e)}. Les comptes auxiliaires, le lettrage et les devises ne sont pas gérés : ces colonnes restent vides, comme le permet la norme.</p></div>
-<div class="stack3"><div class="panel"><h3>Importer un FEC</h3><p class="note" style="margin-top:0">Reprenez les écritures d’un autre logiciel (tabulation ou barre verticale, UTF-8 ou ISO-8859-15). Elles arrivent en brouillard, à valider ensuite. Pour reprendre une balance, passez par l’onglet <a href="#exercices">Exercices et balances</a>.</p><label for="fecf">Fichier FEC (.txt)</label><input type="file" id="fecf" accept=".txt,.csv,text/plain"><p class="err" id="fecerr" role="alert" style="margin:6px 0 0"></p>${fecImp}</div>
+<div class="stack3"><div class="panel"><h3>Importer un FEC</h3><p class="note" style="margin-top:0">Reprenez les écritures d’un autre logiciel (tabulation ou barre verticale, UTF-8 ou ISO-8859-15). Elles arrivent en brouillard, à valider ensuite. Pour reprendre une balance, passez par la rubrique <a href="#exercices">Exercices et balances</a>.</p><label for="fecf">Fichier FEC (.txt)</label><input type="file" id="fecf" accept=".txt,.csv,text/plain"><p class="err" id="fecerr" role="alert" style="margin:6px 0 0"></p>${fecImp}</div>
 <div class="panel"><h3>Sauvegarde complète</h3><p class="note" style="margin-top:0">Les données restent dans ce navigateur, sur cet appareil. Exportez régulièrement une sauvegarde : elle contient aussi le registre des immobilisations et les paramètres.</p><div class="acts"><button data-act="backup">Exporter une sauvegarde</button><button data-act="restoreFile">Importer une sauvegarde</button><input type="file" id="imp" accept=".json,application/json" hidden></div><p class="err" id="imperr" role="alert" style="margin:6px 0 0"></p></div></div></div>
-<div class="cols"><div class="panel" style="grid-column:1/-1"><h3>Importer un relevé bancaire</h3><p class="note" style="margin-top:0">Fichier CSV téléchargé depuis votre banque. Chaque opération devient une écriture du journal Banque : la contrepartie est choisie par les règles ci-dessous, sinon le compte d’attente. Les doublons (même date, même montant) sont écartés.</p>
-<div class="cols wide" style="margin-top:0"><div><label for="bankf">Relevé (.csv)</label><input type="file" id="bankf" accept=".csv,text/csv,text/plain"><p class="err" id="bankerr" role="alert" style="margin:6px 0 0"></p>${bank}</div>
-<div><label for="bk-rules">Règles : mot du libellé = compte</label><textarea id="bk-rules" spellcheck="false">${esc(S.rules)}</textarea><p class="note">Une règle par ligne. La première qui correspond l’emporte ; un compte inexistant est ignoré.</p></div></div></div></div>`;
+<p class="note">Les relevés bancaires (OFX, CFONB, CSV) se déposent dans <a href="#banque" style="color:var(--tl)">Relevés bancaires</a>.</p>`;
 };
 
 function affDate(){const cf=FY();let d=ui.affD;if(!d||!inFY(cf,d)){d=today();if(d<cf.s)d=cf.s;if(d>cf.e)d=cf.e}return d}
@@ -766,13 +828,44 @@ function dupPanel(){
   if(!P.length)return '';
   return `<div class="panel"><h3>Comptes en double</h3><p class="note" style="margin-top:0">Des écritures utilisent un compte général alors qu’un compte détaillé existe, par exemple après l’import d’une balance. Reportez les écritures en brouillard sur le compte détaillé ; les écritures validées ne changent pas.</p>${P.map(([a,c])=>`<div style="padding:8px 0;border-top:1px solid var(--ln)"><b class="acc">${esc(a)}</b> ${esc(lab(a))} · ${cnt[a]} ligne${cnt[a]>1?'s':''}<div class="acts" style="margin-top:6px">${c.map(b=>`<button class="sm" data-act="mvAcc" data-a="${esc(a)}" data-b="${esc(b)}">Reporter sur ${esc(b)} ${esc(lab(b))}</button>`).join('')}<button class="sm" data-act="mvKeep" data-a="${esc(a)}">Garder ${esc(a)}</button></div></div>`).join('')}</div>`;
 }
+/* Rubrique Relevés bancaires */
+const bkRow=r=>{const {o,i}=r;return `<tr class="${r.on?'':'off'}"><td><input type="checkbox" id="rl-on${i}" data-rlon="${i}" aria-label="Importer ${esc(o.l.slice(0,40))}"${r.on?' checked':''}${r.can?'':' disabled'}></td><td class="n" style="text-align:left">${fd(o.d)}</td><td>${esc(o.l)}${r.note?`<span class="al" style="color:var(--yl)">${esc(r.note)}</span>`:''}</td><td class="n ${o.a<0?'bad':'ok'}">${eur(o.a)}</td>
+<td>${r.st==='lock'?'':`<input list="acs" id="rl-cp${i}" data-rlcp="${i}" value="${esc(r.a)}" aria-label="Contrepartie"><span class="al${r.bad?' bad':''}">${esc(r.bad||r.lab)}</span>`}</td>
+<td>${r.st==='lock'||r.st==='dup'?'':`<span class="vt${r.sur?' ok':''}" style="white-space:normal">${esc(r.why)}</span>${r.F.length?`<select id="rl-f${i}" data-rlfac="${i}" aria-label="Facture réglée" style="margin-top:4px"><option value="0">Aucune facture</option>${r.F.slice(0,20).map(f=>`<option value="${f.id}"${r.fac&&r.fac.id===f.id?' selected':''}>${esc([f.ref,f.lib,fd(f.date)].filter(Boolean).join(' · ').slice(0,90))}</option>`).join('')}</select>`:''}`}</td></tr>`};
+function bkSum(it,P){const on=P.filter(r=>r.on),acc=bkAcc(it),av=P.filter(r=>r.on&&!r.sur).length;let s='';
+  if(it.s1&&acc){const b=bkSolde(acc,it.s1.d);if(b!=null){const v=b+on.filter(r=>r.o.d<=it.s1.d).reduce((x,r)=>x+r.o.a,0),e=it.s1.v-v;s=`<p class="${e?'':'ok'}" style="margin:8px 0">${e?`Solde du relevé au ${fd(it.s1.d)} : ${eur(it.s1.v)}. Solde comptable après import : ${eur(v)}, soit un écart de <b>${eur(Math.abs(e))}</b> (opérations manquantes ou en trop, ou solde de départ absent).`:`Le solde comptable après import sera égal au solde du relevé au ${fd(it.s1.d)} : ${eur(v)}.`}</p>`}}
+  return `${s}<p class="note">${on.length} opération${on.length>1?'s':''} cochée${on.length>1?'s':''} sur ${P.length}${av?`, dont ${av} à vérifier`:''}. Un paiement passé directement en charge n’ouvre pas droit à la TVA sans facture : saisissez la facture d’abord, le relevé la soldera.</p>
+<div class="acts"><button type="button" class="pri" id="rl-go" data-act="relImp"${on.length?'':' disabled'}>Enregistrer ${on.length} écriture${on.length>1?'s':''} en brouillard</button>${ui.relDel===it.id?`<button type="button" class="dg" data-act="relDelOk" data-id="${it.id}">Confirmer le retrait</button><button type="button" data-act="relDelNo">Garder</button>`:`<button type="button" data-act="relDel" data-id="${it.id}">Retirer ce relevé</button>`}</div>`}
+function bkFresh(){/* Met à jour le tableau sans perdre la place du curseur */
+  const it=bkCur();if(!$('#rlb')||!it)return;setTimeout(()=>{if(!$('#rlb'))return;const id=document.activeElement&&document.activeElement.id,P=bkPlan(it);$('#rlb').innerHTML=P.map(bkRow).join('');$('#rls').innerHTML=bkSum(it,P);if(id&&document.activeElement.id!==id)document.getElementById(id)?.focus()},0)}
+function bkReview(it){
+  const P=bkPlan(it),acc=bkAcc(it),L=S.accounts.filter(([a])=>/^5[1-3]/.test(a)),W=[];
+  if(it.ecart)W.push('Le fichier ne s’équilibre pas : il manque '+eur(Math.abs(it.ecart))+' entre l’ancien solde, les opérations et le nouveau solde.');if(it.trou)W.push('Il manque une période au milieu de ce relevé.');
+  if(it.mal)W.push(it.mal+' ligne'+(it.mal>1?'s':'')+' du fichier sans date ou montant lisible '+(it.mal>1?'ont été ignorées.':'a été ignorée.'));if(it.cc)W.push('Relevé de carte à débit différé : n’importez pas aussi le prélèvement global de la carte en charge.');
+  const o2=acc&&S.banques.find(b=>b.acc===acc&&!REL.meme(b,it.cpt));if(o2&&it.cpt)W.push('Le compte '+acc+' est déjà utilisé pour un autre compte bancaire ('+cptTxt(o2)+').');
+  const n=it.rows?Math.max(...it.rows.slice(0,20).map(r=>r.length)):0,H=it.rows?[...Array(n).keys()].map(i=>it.h>=0&&it.rows[it.h][i]||'Colonne '+(i+1)+(it.rows[it.h+1]?' ('+String(it.rows[it.h+1][i]||'').slice(0,18)+')':'')):[];
+  const sel=(k,l,opt)=>`<div><label for="rm-${k}">${l}</label><select id="rm-${k}" data-rlm="${k}">${opt?'<option value="-1">Aucune</option>':''}${H.map((h,i)=>`<option value="${i}"${it.m[k]===i?' selected':''}>${esc(h)}</option>`).join('')}</select></div>`;
+  return `<div class="panel" id="rlv" style="margin-top:20px"><h3>${esc(it.file)}</h3>${W.map(w=>`<p class="err" style="margin:0 0 8px">${esc(w)}</p>`).join('')}
+<div class="grid" style="margin-bottom:12px"><div><label for="rl-acc">Compte comptable de cette banque</label><select id="rl-acc">${acc?'':'<option value="">Choisir…</option>'}${L.map(([a,l])=>`<option value="${esc(a)}"${a===acc?' selected':''}>${esc(a)} · ${esc(l)}</option>`).join('')}<option value="__new">Créer un compte de banque…</option></select></div></div>
+${it.rows?`<details${it.ops.length?'':' open'} style="margin-bottom:12px"><summary class="mu" style="cursor:pointer">Colonnes du fichier CSV</summary><div class="grid" style="margin-top:8px">${sel('date','Date')}${sel('lib','Libellé')}${sel('amt','Montant signé',1)}${it.m.amt<0?sel('deb','Débit',1)+sel('cre','Crédit',1):''}</div></details>`:''}
+${P.length?`<div class="scroll"><table class="rl"><thead><tr><th><input type="checkbox" id="rl-all" aria-label="Tout cocher ou décocher"${P.some(r=>r.on)?' checked':''}></th><th>Date</th><th>Libellé</th><th class="n">Montant</th><th>Contrepartie</th><th>Pourquoi</th></tr></thead><tbody id="rlb">${P.map(bkRow).join('')}</tbody></table></div>`:'<p class="empty">Aucune opération lisible : vérifiez les colonnes.</p>'}<p class="err" id="rlerr" role="alert" style="margin:4px 0"></p><div id="rls">${bkSum(it,P)}</div></div>`}
+V.banque=()=>{
+  if(!REL)return '<p class="empty">Le module des relevés n’a pas pu être chargé.</p>';
+  const it=bkCur(),D=[...DOS.list].sort((a,b)=>dosName(a.id).localeCompare(dosName(b.id),'fr')),last=S.relL,lk=last?S.entries.filter(e=>e.lot===last.lot&&!e.num).length:0;
+  return `<div class="head"><div><h2>Relevés bancaires</h2><p>Déposez les relevés de tous vos dossiers en une fois. Le numéro de compte les classe dans la bonne société, puis vous contrôlez les écritures proposées.</p></div></div>
+<div class="panel" id="relz"><label class="btn pri" for="relf" role="button" tabindex="0">Choisir des relevés</label><input type="file" id="relf" multiple style="display:none" accept=".ofx,.qfx,.csv,.txt,.tsv,.cfonb,.cfo,.afb,.dat,.asc,.120,text/plain,text/csv"><p class="note" style="margin-bottom:0">Ou glissez-les ici. Formats OFX, CFONB 120 et CSV, à télécharger depuis le site de la banque. Ils sont lus sur cet appareil et ne sont envoyés à aucun service.</p>${(ui.relMsg||[]).map(m=>`<p class="err" role="alert" style="margin:8px 0 0">${esc(m)}</p>`).join('')}</div>
+${lk?`<div class="flash" style="margin:16px 0 0">Dernier import : ${lk} écriture${lk>1?'s':''} de « ${esc(last.file)} » en brouillard. ${ui.relUndo?'<button type="button" class="sm dg" data-act="relUndoOk">Confirmer la suppression</button><button type="button" class="sm" data-act="relUndoNo">Garder</button>':'<button type="button" class="sm" data-act="relUndo">Annuler cet import</button>'}</div>`:''}
+${RQ.length?`<div class="panel" style="margin-top:20px"><h3>En attente</h3><div class="scroll"><table class="rl"><thead><tr><th>Relevé</th><th>Compte bancaire</th><th class="n">Opérations</th><th>Dossier</th><th></th></tr></thead><tbody>${RQ.map((r,i)=>{const d=r.ops.map(o=>o.d).sort();return `<tr><td>${esc(r.file)}<span class="al">${esc(r.fmt)}${d.length?` · du ${fd(d[0])} au ${fd(d[d.length-1])}`:''}</span></td><td class="acc">${esc(cptTxt(r.cpt))||'<span class="mu">Non indiqué</span>'}</td><td class="n">${r.ops.length}</td><td><select id="rl-d${i}" data-rldos="${r.id}" aria-label="Dossier du relevé ${esc(r.file)}"${r.dos?'':' class="miss"'}>${r.dos?'':'<option value="">À quelle société ?</option>'}${D.map(x=>`<option value="${esc(x.id)}"${x.id===r.dos?' selected':''}>${esc(dosName(x.id))}</option>`).join('')}</select></td><td><div class="acts" style="flex-wrap:nowrap">${!r.dos?'':r.dos!==DOS.cur?`<button type="button" class="sm" data-act="relDos" data-id="${r.id}">Ouvrir ce dossier</button>`:it&&it.id===r.id?'<span class="vt ok">affiché ci-dessous</span>':`<button type="button" class="sm" data-act="relSee" data-id="${r.id}">Contrôler</button>`}${it&&it.id===r.id?'':ui.relDel===r.id?`<button type="button" class="sm dg" data-act="relDelOk" data-id="${r.id}">Confirmer</button><button type="button" class="sm" data-act="relDelNo">Garder</button>`:`<button type="button" class="sm" data-act="relDel" data-id="${r.id}">Retirer</button>`}</div></td></tr>`}).join('')}</tbody></table></div><p class="note" style="margin-bottom:0">Le dossier choisi est retenu avec le numéro de compte dès le premier import.</p></div>`:''}
+${it?bkReview(it):''}
+<div class="cols"><div class="panel"><h3>Règles : mot du libellé = compte</h3><textarea id="bk-rules" spellcheck="false" aria-label="Règles">${esc(S.rules)}</textarea><p class="note">Une règle par ligne. La première qui correspond l’emporte ; un compte inexistant est ignoré. Vos imports précédents servent aussi d’exemples.</p></div>
+<div class="panel"><h3>Comptes bancaires de ce dossier</h3>${S.banques.length?`<table><tbody>${S.banques.map((b,i)=>`<tr><td class="acc">${esc(cptTxt(b))}</td><td>${esc(b.acc)} ${esc(lab(b.acc))}</td><td><button type="button" class="sm" data-act="relForget" data-i="${i}">Oublier</button></td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin:0">Aucun pour l’instant : ils s’ajoutent au premier import.</p>'}</div></div>`};
 V.dossiers=()=>{
   const L=[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')),y=today().slice(0,4);
   const info=d=>{if(d.id===DOS.cur)return S;try{return JSON.parse(localStorage.getItem(dKey(d.id))||'null')}catch(e){return null}};
   return `<div class="head"><div><h2>Dossiers</h2><p>${L.length} dossier${L.length>1?'s':''} sur cet appareil. Chaque dossier a ses propres écritures, exercices, immobilisations et plaquette.${SY?' Avec la synchronisation, chaque dossier a son fichier dans le dépôt '+esc(SY.repo)+'.':''}</p></div>${SY?'<button data-act="dosScan">Rechercher les dossiers en ligne</button>':''}</div>
 <div class="cols wide"><div class="panel"><div class="scroll"><table><thead><tr><th>Société</th><th>Exercices</th><th class="n">Écritures</th><th>Dernière modification</th><th></th></tr></thead><tbody>${L.map(d=>{const o=info(d),cur=d.id===DOS.cur;
     return `<tr><td><b>${esc((cur?S.company:d.name)||'Sans nom')}</b>${cur?' <span class="vt ok">ouvert</span>':''}${o&&o.siren?`<span class="al">SIREN ${esc(o.siren)}</span>`:''}</td><td>${o&&o.fy?esc(fd(o.fy[0].s)+' – '+fd(o.fy[o.fy.length-1].e)):''}</td><td class="n">${o?o.entries.length:''}</td><td>${o&&o.upd?esc(hm(o.upd)):''}</td>
-<td><div class="acts" style="flex-wrap:nowrap">${cur?'':`<button class="sm pri" data-act="dosOpen" data-id="${esc(d.id)}">Ouvrir</button>`}${cur?'':ui.dosDel===d.id?`<button class="sm dg" data-act="dosDelOk" data-id="${esc(d.id)}">Confirmer la suppression</button><button class="sm" data-act="dosDelNo">Annuler</button>`:`<button class="sm" data-act="dosDelAsk" data-id="${esc(d.id)}">Supprimer</button>`}</div></td></tr>`}).join('')}</tbody></table></div>${ui.dosDel?`<p class="err">La suppression efface définitivement les écritures de ce dossier${SY?', sur cet appareil et dans le dépôt en ligne':' dans ce navigateur'}. Ouvrez-le et exportez une sauvegarde avant si besoin (onglet Imports et FEC).</p>`:''}</div>
+<td><div class="acts" style="flex-wrap:nowrap">${cur?'':`<button class="sm pri" data-act="dosOpen" data-id="${esc(d.id)}">Ouvrir</button>`}${cur?'':ui.dosDel===d.id?`<button class="sm dg" data-act="dosDelOk" data-id="${esc(d.id)}">Confirmer la suppression</button><button class="sm" data-act="dosDelNo">Annuler</button>`:`<button class="sm" data-act="dosDelAsk" data-id="${esc(d.id)}">Supprimer</button>`}</div></td></tr>`}).join('')}</tbody></table></div>${ui.dosDel?`<p class="err">La suppression efface définitivement les écritures de ce dossier${SY?', sur cet appareil et dans le dépôt en ligne':' dans ce navigateur'}. Ouvrez-le et exportez une sauvegarde avant si besoin (rubrique Imports et FEC).</p>`:''}</div>
 <form class="panel" id="dnf"><h3>Nouveau dossier</h3><div class="grid one"><div><label for="dn-n">Raison sociale</label><input id="dn-n" placeholder="Société Exemple SAS"></div>
 <div class="grid"><div><label for="dn-s">Début du premier exercice</label><input type="date" id="dn-s" value="${y}-01-01"></div><div><label for="dn-e">Clôture</label><input type="date" id="dn-e" value="${y}-12-31"></div></div>
 <label class="ck"><input type="checkbox" id="dn-p" checked>Reprendre le plan comptable et les journaux du dossier ouvert</label>
@@ -824,7 +917,7 @@ async function rPut(sha,cfg){
   return {sha:(await r.json()).content.sha};
 }
 function syState(t,err){sy.err=err?t:'';status(t)}
-function adopt(rem){S=migrate(rem.data);localStorage.setItem(KEY,JSON.stringify(S));if(dosCur().name!==S.company){dosCur().name=S.company;dosKeep()}SY.sha=rem.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();ui.draft=null;ui.edit=null;ui.fec=null;ui.bank=null;ui.bal=null;render();syState('Synchronisé le '+hm(SY.at))}
+function adopt(rem){S=migrate(rem.data);localStorage.setItem(KEY,JSON.stringify(S));if(dosCur().name!==S.company){dosCur().name=S.company;dosKeep()}SY.sha=rem.sha;SY.dirty=false;SY.at=new Date().toISOString();syKeep();ui.draft=null;ui.edit=null;ui.fec=null;ui.rel=null;ui.bal=null;render();syState('Synchronisé le '+hm(SY.at))}
 function pushSoon(){if(!SY)return;SY.dirty=true;syKeep();status('Modifications à synchroniser…');clearTimeout(sy.timer);sy.timer=setTimeout(push,2500)}
 async function push(){
   if(!SY||sy.conflict)return;if(sy.busy){clearTimeout(sy.timer);sy.timer=setTimeout(push,1500);return}
@@ -860,7 +953,7 @@ function blankState(name,s,e,base){
   const o={company:name,siren:'',year:e,fy:[{s,e,closed:false}],accounts:base?base.accounts.map(a=>a.slice()):PCG.map(a=>a.slice()),journals:base?{...base.journals}:{...JDEF},entries:[],assets:[],seq:0,aseq:0,lock:'',rules:base?base.rules:RULES,sample:false,trash:null};
   return migrate(o);
 }
-function uiReset(){Object.assign(ui,{draft:null,edit:null,fec:null,bank:null,bal:null,fyEdit:null,fyClose:null,del:null,val:null,openA:null,ces:null,affD:null,clr:false,gl:'512',fq:'',fj:'',fm:'',tok:false,inv:null,pjv:null,invMsg:''})}
+function uiReset(){Object.assign(ui,{draft:null,edit:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null,del:null,val:null,openA:null,ces:null,affD:null,clr:false,gl:'512',fq:'',fj:'',fm:'',tok:false,inv:null,pjv:null,invMsg:''})}
 async function dosOpen(id,msg){
   if(id===DOS.cur||!DOS.list.some(d=>d.id===id))return;
   clearTimeout(pub);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -900,7 +993,7 @@ async function dosDel(id){
     if(SY.per)delete SY.per[id];syKeep()}
   if(FX){try{for(const r of await FX.all())if(r.dossier===id)await FX.del(r.id)}catch(e){}}
   if(SY){try{const g=await gh('GET','/repos/'+SY.repo+'/contents/justificatifs/'+encodeURIComponent(id)+'?t='+Date.now());if(g.ok){for(const f of await g.json())await gh('DELETE','/repos/'+SY.repo+'/contents/'+encPath(f.path),{message:'Suppression du dossier '+(d.name||id),sha:f.sha})}}catch(e){}}
-  localStorage.removeItem(dKey(id));DOS.list=DOS.list.filter(x=>x!==d);dosKeep();ui.dosDel=null;ui.flash='Dossier supprimé : '+(d.name||'sans nom')+'.';render();
+  RQ=RQ.filter(r=>r.dos!==id);rqKeep();localStorage.removeItem(dKey(id));DOS.list=DOS.list.filter(x=>x!==d);dosKeep();ui.dosDel=null;ui.flash='Dossier supprimé : '+(d.name||'sans nom')+'.';render();
 }
 /* ---------- Factures et justificatifs ---------- */
 const FX=window.Factures||null;
@@ -1224,10 +1317,25 @@ const ACT={
   fecNo(){ui.fec=null;render()},
   fecImp(){const F=ui.fec;let n=0;for(const [a,l] of F.acc)ensureAcc(a,l);for(const e of F.E)for(const l of e.lines)if(!AM.has(l[0]))ensureAcc(l[0],'Compte '+l[0]);for(const [j,l] of F.jr)if(!S.journals[j])S.journals[j]=l;
     for(const e of F.E){if(e.date<=S.lock||!fyOf(e.date))continue;if(!S.journals[e.j])S.journals[e.j]=e.j;S.entries.push({...e,id:++S.seq});n++}ui.fec=null;S.sample=false;commit(n+' écritures importées en brouillard depuis le FEC.')},
-  bankNo(){ui.bank=null;render()},
-  bankImp(){const B=ui.bank,ops=bankOps().filter(o=>o.st==='ok');need('471');if(!AM.has(B.cp))return;let i=0;
-    for(const o of ops){const a=Math.abs(o.amt);S.entries.push({id:++S.seq,date:o.date,pd:o.date,j:'BQ',ref:'REL-'+ymd(o.date).slice(2)+'-'+(++i),lib:o.lib||'Opération bancaire',lines:o.amt>0?[[B.acc,a,0],[o.cp,0,a]]:[[o.cp,a,0],[B.acc,0,a]],src:'rel'})}
-    ui.bank=null;commit(ops.length+' opérations bancaires importées en brouillard. Contrôlez le compte 471 (compte d’attente) dans le grand livre.')},
+  menu(b){const o=$('.app').classList.toggle('open');b.setAttribute('aria-expanded',o);b.textContent=o?'Fermer':'Menu';document.body.style.overflow=o?'hidden':''},
+  menuGrp(b){const g=b.dataset.g,o=!MO.includes(g);MO=o?[...MO,g]:MO.filter(x=>x!==g);moKeep();b.setAttribute('aria-expanded',o);$('#'+b.getAttribute('aria-controls')).hidden=!o},
+  relSee(b){ui.rel=b.dataset.id;render();$('#rlv')?.scrollIntoView()},
+  relDos(b){const r=RQ.find(x=>x.id===b.dataset.id);if(!r)return;dosOpen(r.dos).then(()=>{ui.rel=r.id;render()})},
+  relDel(b){ui.relDel=b.dataset.id;render()},relDelNo(){ui.relDel=null;render()},
+  relDelOk(b){RQ=RQ.filter(r=>r.id!==b.dataset.id);rqKeep();ui.relDel=null;render()},
+  relForget(b){S.banques.splice(+b.dataset.i,1);commit('Compte bancaire oublié : le prochain relevé demandera à quel dossier il appartient.')},
+  relUndo(){ui.relUndo=true;render()},relUndoNo(){ui.relUndo=false;render()},
+  relUndoOk(){const l=S.relL;ui.relUndo=false;if(!l)return render();const n=S.entries.length;S.entries=S.entries.filter(e=>e.lot!==l.lot||e.num);S.relL=null;commit(n-S.entries.length+' écritures supprimées. Déposez de nouveau le relevé pour le reprendre.')},
+  relImp(){const it=bkCur();if(!it)return;const acc=bkAcc(it),P=bkPlan(it),on=P.filter(r=>r.on);if(!acc||!on.length)return;
+    const lot=it.id+'-'+(S.seq+1),pre={};for(const e of S.entries){const m=/^(REL-\d{6})-(\d+)$/.exec(e.ref);if(m)pre[m[1]]=Math.max(pre[m[1]]||0,+m[2])}
+    for(const r of on){const o=r.o,v=Math.abs(o.a),k='REL-'+ymd(o.d).slice(2);ensureAcc(r.a,r.lab);pre[k]=(pre[k]||0)+1;
+      S.entries.push({id:++S.seq,date:o.d,pd:o.d,j:'BQ',ref:k+'-'+pre[k],lib:o.l.slice(0,80),lines:o.a>0?[[acc,v,0],[r.a,0,v]]:[[r.a,v,0],[acc,0,v]],src:'rel',lot,...(r.fac?{pay:r.fac.id}:{})})}
+    if(it.cpt){S.banques=S.banques.filter(b=>!REL.meme(b,it.cpt));S.banques.push({...it.cpt,acc})}
+    S.relL={lot,file:it.file};
+    /* Restent en attente : les opérations décochées à la main et celles hors exercice */
+    it.acc=acc;it.ops=P.filter(r=>!r.on&&r.st!=='lock'&&r.st!=='dup'&&r.st!=='near').map(r=>({...r.o,on:r.o.on===false?false:undefined}));const rest=it.ops.length,att=on.filter(r=>/^471/.test(r.a)).length,ec=P.filter(r=>!r.on&&(r.st==='dup'||r.st==='near')).length;
+    if(!rest)RQ=RQ.filter(r=>r!==it);rqKeep();ui.relMsg=[];
+    commit(on.length+' écriture'+(on.length>1?'s':'')+' de banque enregistrée'+(on.length>1?'s':'')+' en brouillard.'+(att?' '+att+' en compte d’attente 471 à reclasser.':'')+(ec?' '+ec+' déjà saisie'+(ec>1?'s':'')+', écartée'+(ec>1?'s':'')+'.':'')+(rest?' '+rest+' opération'+(rest>1?'s':'')+' non importée'+(rest>1?'s':'')+' : le relevé reste en attente.':''));scrollTo(0,0)},
   backup(){dlFile('compta-sauvegarde-'+today()+'.json',JSON.stringify(S,null,1),'application/json')},
   restoreFile(){$('#imp').click()},
   delAcc(b){S.accounts=S.accounts.filter(a=>a[0]!==b.dataset.n);commit('Compte '+b.dataset.n+' supprimé.')},
@@ -1251,13 +1359,13 @@ const ACT={
   syRemote(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;adopt(c);ui.flash='Version en ligne chargée.';render()},
   syLocal(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;SY.sha=c.sha;SY.dirty=true;syKeep();push();ui.flash='Version de cet appareil envoyée en ligne.';render()},
   clear(){ui.clr=true;render()},clearNo(){ui.clr=false;render()},
-  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.robot.ex=[];S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
+  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.robot.ex=[];S.relL=null;S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
 };
 function submitEntry(){
   const d=ui.draft,err=t=>{$('#err').textContent=t};
   if(!okDate(d.date))return err('Indiquez une date valide.');
   if(d.date<=S.lock)return err('Période validée jusqu’au '+fd(S.lock)+' : choisissez une date postérieure.');
-  const ef=fyOf(d.date);if(!ef)return err('Aucun exercice ne couvre le '+fd(d.date)+' : créez-le dans l’onglet Exercices et balances.');
+  const ef=fyOf(d.date);if(!ef)return err('Aucun exercice ne couvre le '+fd(d.date)+' : créez-le dans la rubrique Exercices et balances.');
   if(!d.lib.trim())return err('Indiquez un libellé.');
   const L=[];
   for(const l of d.lines){const a=l.a.trim(),dd=toC(l.d),cc=toC(l.c);if(!a&&!dd&&!cc)continue;
@@ -1294,11 +1402,11 @@ function submitAsset(){
   commit(lib+' ajouté au registre'+(ent?' et écriture d’achat passée':'')+'.');
 }
 
-root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b,e)});
-root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.nal!=null){e.preventDefault();ACT.accNew({dataset:{li:e.target.dataset.nal}});return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn[for]')){e.preventDefault();$('#'+e.target.htmlFor)?.click()}else if(e.key==='Escape'&&ui.pjv){ui.pjv=null;render()}});
-root.addEventListener('dragover',e=>{const z=e.target.closest('#invz');if(z){e.preventDefault();z.classList.add('drag')}});
-root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
-root.addEventListener('drop',e=>{const z=e.target.closest('#invz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)invFiles(f)});
+root.addEventListener('click',e=>{if(e.target.closest('.side a')){document.body.style.overflow='';const m=$('.app.open');if(m){m.classList.remove('open');const k=$('.mbar button');k.textContent='Menu';k.setAttribute('aria-expanded','false')}}const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b,e)});
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.nal!=null){e.preventDefault();ACT.accNew({dataset:{li:e.target.dataset.nal}});return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn[for]')){e.preventDefault();$('#'+e.target.htmlFor)?.click()}else if(e.key==='Escape'&&$('.app.open')){const k=$('.mbar button');ACT.menu(k);k.focus()}else if(e.key==='Escape'&&ui.pjv){ui.pjv=null;render()}});
+root.addEventListener('dragover',e=>{const z=e.target.closest('#invz,#relz');if(z){e.preventDefault();z.classList.add('drag')}});
+root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz,#relz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
+root.addEventListener('drop',e=>{const z=e.target.closest('#invz,#relz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)(z.id==='relz'?bkFiles:invFiles)(f)});
 root.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.f){ui.draft[t.dataset.f]=t.value;if(t.dataset.f==='date'&&ui.inv)ui.inv.dateSet=true;invChkUI()}
   else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){l.nl=null;const s=$('#al'+t.dataset.li);if(s)s.innerHTML=accHint(l,+t.dataset.li)}totalsUI();invChkUI()}
@@ -1325,12 +1433,16 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='bal-an'){ui.bal.an=t.checked;render()}
   else if(t.id==='bal-merge'){ui.bal.merge=t.checked;render()}
   else if(t.id==='balf'&&t.files[0]){try{const rows=parseCSV(await readText(t.files[0]));if(rows.length<2)throw 0;ui.bal=balSetup(rows,t.files[0].name);render()}catch(x){$('#balerr').textContent='Balance illisible : il faut un fichier CSV.'}}
-  else if(t.dataset.bm){ui.bank.map[t.dataset.bm]=+t.value;render()}
-  else if(t.id==='bk-acc'){ui.bank.acc=t.value;render()}
-  else if(t.id==='bk-cp'){const v=t.value.trim();if(AM.has(v)){ui.bank.cp=v;render()}else $('#bankerr').textContent='Compte '+v+' inconnu.'}
-  else if(t.id==='bk-rules'){S.rules=t.value;save();if(ui.bank)render()}
+  else if(t.id==='relf'&&t.files.length){const f=[...t.files];t.value='';bkFiles(f)}
+  else if(t.dataset.rldos){const r=RQ.find(x=>x.id===t.dataset.rldos);if(r&&t.value){r.dos=t.value;r.acc='';r.ops.forEach(o=>{delete o.cp;delete o.fac;delete o.on});rqKeep();if(r.dos===DOS.cur)ui.rel=r.id;render()}}
+  else if(t.id==='rl-acc'){const it=bkCur();if(!it)return;let a=t.value;if(a==='__new'){let n=5121;while(AM.has(String(n))||AM.has(String(n)+'0'))n++;a=String(n);ensureAcc(a,'Banque '+(it.cpt?it.cpt.c.slice(-4):n-5120));save()}it.acc=a;rqKeep();render()}
+  else if(t.dataset.rlm){const it=bkCur();if(!it||!it.rows)return;it.m[t.dataset.rlm]=+t.value;const x=REL.csvOps(it.rows,it.h,it.m);it.ops=x.ops;it.src=x.ops.map(o=>({...o}));it.mal=x.mal;rqKeep();render()}
+  else if(t.dataset.rlon!=null){const o=bkCur().ops[+t.dataset.rlon];o.on=t.checked;rqKeep();bkFresh()}
+  else if(t.dataset.rlcp!=null){const o=bkCur().ops[+t.dataset.rlcp],v=t.value.trim();if(v)o.cp=v;else delete o.cp;delete o.fac;rqKeep();bkFresh()}
+  else if(t.dataset.rlfac!=null){const o=bkCur().ops[+t.dataset.rlfac];o.fac=+t.value;delete o.cp;rqKeep();bkFresh()}
+  else if(t.id==='rl-all'){const it=bkCur(),P=bkPlan(it);P.forEach(r=>{if(!t.checked)r.o.on=false;else if(r.st==='ok')delete r.o.on});rqKeep();bkFresh()}
+  else if(t.id==='bk-rules'){S.rules=t.value;save();bkFresh()}
   else if(t.id==='fecf'&&t.files[0]){const f=t.files[0];try{ui.fec={name:f.name,...parseFEC(await readText(f))};render()}catch(x){$('#fecerr').textContent=typeof x==='string'?x:'Fichier illisible.'}}
-  else if(t.id==='bankf'&&t.files[0]){try{const rows=parseCSV(await readText(t.files[0]));if(rows.length<2)throw 0;ui.bank=bankSetup(rows);render()}catch(x){$('#bankerr').textContent='Relevé illisible : il faut un fichier CSV.'}}
   else if(t.id==='imp'&&t.files[0]){try{const o=JSON.parse(await readText(t.files[0]));if(!o||!Array.isArray(o.entries)||!Array.isArray(o.accounts))throw 0;S=migrate(o);commit('Sauvegarde importée : '+S.entries.length+' écritures, '+S.assets.length+' immobilisations.')}catch(x){$('#imperr').textContent='Fichier de sauvegarde invalide.'}}});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='ef')submitEntry();
@@ -1349,7 +1461,7 @@ root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   else if(f.id==='af'){const n=$('#acn').value.trim(),l=$('#acl').value.trim();if(!/^[1-8]\d{2,7}$/.test(n)){$('#aferr').textContent='Numéro de 3 à 8 chiffres, commençant par 1 à 8.';return}if(AM.has(n)){$('#aferr').textContent='Le compte '+n+' existe déjà.';return}if(!l){$('#aferr').textContent='Indiquez un intitulé.';return}S.accounts.push([n,l]);commit('Compte '+n+' ajouté.')}
   else if(f.id==='jf'){const c=$('#jc').value.trim().toUpperCase(),l=$('#jl').value.trim();if(!/^[A-Z0-9]{1,6}$/.test(c)||!l){$('#jferr').textContent='Code de 1 à 6 lettres ou chiffres, et un libellé.';return}if(S.journals[c]){$('#jferr').textContent='Ce journal existe déjà.';return}S.journals[c]=l;commit('Journal '+c+' ajouté.')}
   else if(f.id==='cf'){const v=$('#co').value.trim(),si=$('#si').value.replace(/\s/g,'');if(si&&!/^\d{9}$/.test(si)){$('#cferr').textContent='Le SIREN compte 9 chiffres.';return}if(v){S.company=v;S.siren=si;commit('Paramètres de la société enregistrés.')}}});
-addEventListener('hashchange',()=>{ui.tok=false;ui.del=null;ui.clr=false;ui.val=null;ui.flash=ui.keep||'';ui.keep='';render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{moShow(location.hash.slice(1));ui.relDel=null;ui.tok=false;ui.del=null;ui.clr=false;ui.val=null;ui.flash=ui.keep||'';ui.keep='';render();scrollTo(0,0)});
 
 render();status(localStorage.getItem(KEY)?'Données enregistrées dans ce navigateur':'Données d’exemple : vos saisies seront enregistrées dans ce navigateur');
 if(SY)pull(true).then(()=>{setTimeout(()=>dosScan(),1500);pjSyncSoon()});
