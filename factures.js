@@ -67,6 +67,20 @@ async function readText(rec,onp){
   return {lines:[],how:'none',pages:0};
 }
 
+/* Mots et leur position (en points, y vers le bas), page par page : sert aux tableaux des relevés bancaires */
+async function positions(rec,onp,max=60,maxOcr=12){
+  const mots=(s,x,w,y)=>{const o=[],k=w/Math.max(1,s.length),R=/\S+/g;let m;while((m=R.exec(s)))o.push({s:m[0],x0:x+m.index*k,x1:x+(m.index+m[0].length)*k,y});return o};
+  const lire=async(src,larg)=>{const c=await prep(src).catch(()=>src),w=await ocrWorker(onp),r=await w.recognize(c,{},{text:true,blocks:true}),k=larg/c.width,o=[];
+    const W=r.data.words||(r.data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)));
+    for(const m of W)if(m.text.trim()&&m.confidence>20)o.push(...mots(m.text,m.bbox.x0*k,(m.bbox.x1-m.bbox.x0)*k,m.bbox.y1*k));return o};
+  if(/^image\//.test(rec.type))return {pages:[await lire(new Blob([rec.buf],{type:rec.type}),595)],how:'ocr',total:1};
+  const pdf=await pdfDoc(rec.buf),n=Math.min(pdf.numPages,max);let P=[];
+  for(let p=1;p<=n;p++){onp&&onp('Lecture du PDF, page '+p+' sur '+n+'…');const pg=await pdf.getPage(p),H=pg.getViewport({scale:1}),tc=await pg.getTextContent(),o=[];
+    for(const it of tc.items)if(it.str&&it.str.trim()){const t=it.transform;if(Math.abs(t[1])>Math.abs(t[0]))continue;const [x,y]=H.convertToViewportPoint(t[4],t[5]);o.push(...mots(it.str,x,it.width||0,y))}P.push(o)}
+  if(P.reduce((s,o)=>s+o.length,0)>=15*Math.min(n,2))return {pages:P,how:'pdf',total:pdf.numPages,lues:n};
+  P=[];const m=Math.min(pdf.numPages,maxOcr);for(let p=1;p<=m;p++){const pg=await pdf.getPage(p),l=pg.getViewport({scale:1}).width;P.push(await lire(await renderPage(pg,Math.min(4,2200/l)),l))}
+  return {pages:P,how:'ocr',total:pdf.numPages,lues:m}}
+
 /* ---------- Repérage des informations ---------- */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'");
 /* Montants à deux décimales : 1 234,56 · 1.234,56 · 1234.56 · 1 234,56 € */
@@ -163,5 +177,5 @@ async function preview(rec,box,maxPages=6,scale=1.6){
   box.innerHTML='<p class="note">Aperçu indisponible pour ce type de fichier.</p>';
 }
 
-window.Factures={put,get,del,all,shrink,readText,parse,guess,preview,norm,amounts,dates};
+window.Factures={put,get,del,all,shrink,readText,positions,parse,guess,preview,norm,amounts,dates};
 })();

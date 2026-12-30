@@ -1,4 +1,4 @@
-/* Relevés bancaires : lit les fichiers OFX, CFONB 120 et CSV, reconnaît le compte et propose une contrepartie.
+/* Relevés bancaires : lit les fichiers OFX, CFONB 120, CSV et PDF, reconnaît le compte et propose une contrepartie.
    Tout se passe dans le navigateur : aucun relevé n'est envoyé. */
 (function(){
 'use strict';
@@ -87,6 +87,58 @@ function csv(rows,nom){
   if(G.size)return [...G].map(([v,R])=>un([...tete,...R],compte(v)));
   return [un([...tete,...rows.slice(h+1)],chercher(rows.slice(0,Math.max(0,h)).map(r=>r.join(';')).join('\n'))||chercher(nom))]}
 
+/* ---------- PDF : tableau reconstruit d'après la position des mots, puis vérifié avec les soldes imprimés ---------- */
+const MO={janv:1,janvier:1,fevr:2,fevrier:2,fev:2,mars:3,avr:4,avril:4,mai:5,juin:6,juil:7,juillet:7,aout:8,sept:9,septembre:9,oct:10,octobre:10,nov:11,novembre:11,dec:12,decembre:12};
+const mod97=s=>{let r=0;for(const c of s.slice(4)+s.slice(0,4))r=Number(String(r)+(/\d/.test(c)?c:c.charCodeAt(0)-55))%97;return r===1};
+function cptPdf(t){
+  const S=String(t).toUpperCase();let m;const I=/\bFR ?\d\d(?: ?[A-Z0-9]){23}/g;while((m=I.exec(S))){const x=m[0].replace(/\s/g,'');if(mod97(x))return compte(x)}
+  if((m=/(?:^|[^\d])(\d{5}) +(\d{5}) +([A-Z0-9]{11}) +(\d{2})(?!\d)/.exec(S)))return compte(m[3],m[1],m[2]);
+  if(/^.{0,60}\bCOMPTE\b/.test(S)&&!/CARTE|CLIENT/.test(S))return chercher(t);return null}
+function pdf(doc){
+  const cw=t=>(t.x1-t.x0)/Math.max(1,t.s.length),tous=doc.pages.flat(),virg=tous.filter(t=>/\d,\d\d\D*$/.test(t.s)).length>=tous.filter(t=>/^[+-]?\d+\.\d\d$/.test(t.s)&&!/^[0-3]?\d\.(0[1-9]|1[0-2])$/.test(t.s)).length;
+  const D=virg?',':'\\.',M=virg?'[.\\u00a0\\u202f]?':"[,']?",AM=new RegExp('^([+-]?)(\\d{1,3}(?:'+M+'\\d{3})*|\\d+)'+D+'\\d{2}([-+]?)(?:€|EUR)?$');
+  const som=T=>{const o=[];for(let i=0;i<T.length;i++){const s=T[i].s.replace(/[−–]/g,'-').replace(/^[(*]|[)*¨]$/g,'');const m=AM.exec(s);if(!m)continue;let a=i,b=i,neg=m[1]==='-'||m[3]==='-',g=m[2];const w=cw(T[i]);let sg=!!m[1];
+      while(!sg&&/^\d{3}(\D|$)/.test(g)&&a>0&&/^[+-]?\d{1,3}$/.test(T[a-1].s)&&T[a].x0-T[a-1].x1<1.6*w){a--;const p=T[a].s;if(/^[+-]/.test(p)){sg=true;neg=p[0]==='-'}g=p.replace(/^[+-]/,'')+g.replace(/^/,' ');if(g.split(' ')[0].length<3)break}
+      if(!sg&&a>0&&/^[+\-−–]$/.test(T[a-1].s)&&T[a].x0-T[a-1].x1<4*w){a--;sg=true;neg=T[a].s!=='+'}if(!sg&&T[b+1]&&/^[-−–]$/.test(T[b+1].s)&&T[b+1].x0-T[b].x1<2*w){b++;neg=sg=true}
+      const v=Math.round(parseFloat(g.replace(/\D/g,'')+s.replace(/€|EUR|[-+]$/g,'').slice(-2))/1*1)*(neg?-1:1);o.push({v,sg:sg||!!m[1]||!!m[3],x0:T[a].x0,x1:T[b].x1,a,b})}return o};
+  /* Date en tête de ligne : 02/12, 02.12.26, 02/12/2026, 2 déc. */
+  const dat=(T,i)=>{const s=(T[i]||{s:''}).s.replace(/[;:,]$/,'');let m=/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}|\d{2}))?$/.exec(s);if(m&&+m[1]>0&&+m[1]<32&&+m[2]>0&&+m[2]<13)return {j:+m[1],m:+m[2],y:m[3]?+(m[3].length===2?'20'+m[3]:m[3]):0,n:1};
+    if(/^\d{1,2}(er)?$/.test(s)&&T[i+1]&&T[i+1].x0-T[i].x1<8){const k=norm(T[i+1].s).replace(/\W/g,'');if(MO[k]){const y=T[i+2]&&/^20\d\d$/.test(T[i+2].s);return parseInt(s)<32?{j:parseInt(s),m:MO[k],y:y?+T[i+2].s:0,n:y?3:2}:null}
+      if(/^\d\d$/.test(s)&&/^\d\d$/.test(T[i+1].s)&&+s>0&&+s<32&&+T[i+1].s>0&&+T[i+1].s<13&&T[i+1].x0-T[i].x1<1.6*cw(T[i]))return {j:+s,m:+T[i+1].s,y:0,n:2}}return null};
+  const L=[];doc.pages.forEach((P,p)=>{const R=[];for(const t of [...P].sort((a,b)=>a.y-b.y||a.x0-b.x0)){const l=R[R.length-1];if(l&&Math.abs(l.y-t.y)<(doc.how==='ocr'?5:3))l.T.push(t);else R.push({p,y:t.y,T:[t]})}R.forEach(l=>{l.T.sort((a,b)=>a.x0-b.x0);l.t=l.T.map(t=>t.s).join(' ');l.n=norm(l.t);L.push(l)})});
+  const tete=l=>{const f=re=>l.T.find(t=>re.test(norm(t.s).replace(/^\W+/,''))),d=f(/^(debits?|retraits?|sorties?|depenses?)\b/),c=f(/^(credits?|versements?|entrees?|recettes?)\b/),m=f(/^montants?\b/),v=f(/^valeur\b/),s=f(/^soldes?\b/),da=f(/^dates?\b/),mots=/libell|nature|operation|valeur|date|descri|intitul/.test(l.n);if(som(l.T).length||l.T.some((t,i)=>i<2&&dat(l.T,i)))return null;
+    if(d&&c&&Math.abs(d.x0-c.x0)>25&&(mots||l.T.length<=6))return {d,c,v,s};if(m&&(da||mots)&&l.T.length<=12)return {m,v,s};return null};
+  /* Date de référence, pour les opérations imprimées sans année */
+  const pleines=l=>l.T.map((t,i)=>dat(l.T,i)).filter(d=>d&&d.y>1990);let ref=null;for(const re of [/solde/,/\bau\b|periode|arrete/,/releve|edite|date|extrait/,/./]){const F=L.filter(l=>re.test(l.n)).flatMap(pleines);if(F.length){ref=F.sort((a,b)=>a.y-b.y||a.m-b.m||a.j-b.j)[re.source==='.'?F.length>>1:F.length-1];break}}
+  const ds=d=>{let y=d.y;if(!y){if(!ref)return '';y=d.m>ref.m?ref.y-1:ref.y}return iso(String(y),p2(d.m),p2(d.j))};
+  const O=[];let k=null,H=null,op=null,avant=null,suite=0,cand=null;const neuf=c=>{k={cpt:c||null,ops:[],dout:[],s0:null,s1:null,tot:null,mal:0};O.push(k);op=null};neuf();
+  const col=a=>{if(!H)return null;const g=a.x0,r=a.x1,c=(g+r)/2;let b=null;for(const n in H){const h=H[n];if(!h)continue;const e=Math.min(Math.abs(r-h.x1),Math.abs(c-(h.x0+h.x1)/2));if(!b||e<b.e)b={n,e}}return b&&b.e<70?b.n:null};
+  const signe=(a,n)=>n==='d'?-Math.abs(a.v):n==='c'?Math.abs(a.v):a.v;
+  for(const l of L){
+    const h=tete(l);if(h){H=h;op=null;continue}
+    const T=l.T;let d=dat(T,0),i=0;if(d&&T.length>d.n){i=d.n;const e=dat(T,i);if(e&&T[i].x0-T[i-1].x1<60)i+=e.n}else d=null;
+    const A=som(T).filter(a=>a.a>=i),U=A.map(a=>({...a,n:col(a)})),bon=U.filter(a=>a.n==='d'||a.n==='c'||a.n==='m');
+    const so=/\bsolde\b|\breport\b/.test(l.n)&&(!d||SOLDE.test(l.n.replace(/^[\d\/. ]+/,''))||/^[\d\/. ]*(ancien|nouveau|solde|report)/.test(l.n));
+    if(so){op=null;const a=(bon.length?bon:U)[(bon.length?bon:U).length-1];if(a){let v=/debiteur/.test(l.n)?-Math.abs(a.v):/crediteur/.test(l.n)?Math.abs(a.v):a.n==='d'||a.n==='c'?signe(a,a.n):a.v;const f=pleines(l),dd=f.length?ds(f[f.length-1]):d?ds(d):'';
+        if(k.ops.length&&k.s1&&k.s1.n===k.ops.length&&((cand&&!(k.cpt&&meme(cand,k.cpt)))||(/ancien|precedent|initial/.test(l.n)&&v!==k.s1.v)))neuf(cand);cand=null;
+        if(!k.ops.length)k.s0={v,d:dd};else if(!k.s1)k.s1={v,d:dd,n:k.ops.length}}continue}
+    if(/^\W*(sous[- ])?tota(l|ux)\b/.test(l.n)||/total des (mouvements|operations|debits|credits)/.test(l.n)){op=null;const x=U.find(a=>a.n==='d'),y=U.find(a=>a.n==='c');if(x&&y)k.tot={v:Math.abs(y.v)-Math.abs(x.v),n:k.ops.length};continue}
+    const lbl=(a,z)=>{let q=T.slice(a,z);while(q.length&&(/^(€|EUR|[-+*¨])$/.test(q[q.length-1].s)||dat([q[q.length-1]],0)))q=q.slice(0,-1);return net(q.map(t=>t.s).join(' '))};
+    if(d&&H){op=null;avant=null;const a=bon[0],j=ds(d),fin=a?a.a:T.length;if(!j){k.mal++;continue}const x={d:j,a:a?signe(a,a.n):0,l:lbl(i,fin).slice(0,140),x:(T[i]||T[0]).x0,y:l.y,p:l.p};
+      if(k.s1&&k.ops.length&&k.s1.n===k.ops.length)k.s1=null;/* un solde intermédiaire n'est pas le solde final */
+      if(a){if(x.a){k.ops.push(x);op=x;suite=0}}else if(x.l){avant=x;op=x;suite=0}continue}
+    if(op&&op.p===l.p&&l.y-op.y<(doc.how==='ocr'?20:17)&&Math.abs(T[0].x0-op.x)<40&&suite<5){
+      if(bon.length&&avant){const a=bon[0];op.a=signe(a,a.n);op.l=net(op.l+' '+lbl(0,a.a)).slice(0,140);if(op.a)k.ops.push(op);avant=null}
+      else if(bon.length&&bon[0].x0>op.x+80&&lbl(0,bon[0].a)){const a=bon[0];k.dout.push({d:op.d,a:signe(a,a.n),l:lbl(0,a.a).slice(0,140),apres:k.ops.length});op={...op,y:l.y,l:''};suite=9;continue}
+      else{const t=lbl(0,T.length);if(t)op.l=net(op.l+' '+t).slice(0,140)}
+      op.y=l.y;suite++;continue}
+    op=null;avant=null;const c=cptPdf(l.t);if(c){if(!k.ops.length)k.cpt=c;else if(!k.cpt)k.cpt=c;else if(!meme(c,k.cpt))cand=c}}
+  const lus=doc.lues&&doc.lues<doc.total?doc.total-doc.lues:0;
+  return O.filter(x=>x.ops.length).map(x=>{const s=()=>x.ops.reduce((q,o)=>q+o.a,0);const cible=x.s0&&x.s1?x.s1.v-x.s0.v:x.tot?x.tot.v:null;let e=cible==null?0:cible-s();
+    const cl=o=>({d:o.d,a:o.a,l:o.l||'Opération'});let ops=x.ops.map(cl),mal=x.mal;
+    if(x.dout.length){if(cible!=null&&e===x.dout.reduce((q,o)=>q+o.a,0)&&e){e=0;let dec=0;for(const o of x.dout)ops.splice(o.apres+dec++,0,cl(o))}else mal+=x.dout.length}
+    const der=ops.map(o=>o.d).sort().pop();return {fmt:'PDF',ocr:doc.how==='ocr',cpt:x.cpt,cur:'EUR',ops,mal,ecart:e,nv:cible==null,lus,s0:x.s0?x.s0.v:null,s1:x.s1?{d:x.s1.d&&x.s1.d>=der?x.s1.d:der,v:x.s1.v}:null}})}
+
 /* Un fichier peut contenir plusieurs comptes : un relevé par compte */
 function lire(txt,nom,parseCSV){
   const t=String(txt||'').replace(/^\ufeff/,'');
@@ -124,5 +176,5 @@ function souvenir(o,ex){
 function lien(o,f){
   const n=norm(o.l).replace(/[^a-z0-9]/g,''),r=norm(f.ref).replace(/[^a-z0-9]/g,'');if(r.length>=4&&(r.match(/\d/g)||[]).length>=3&&n.includes(r))return 3;
   const A=mots(o.l),B=mots(f.lib+' '+(f.nom||''));return B.some(w=>w.length>=4&&A.includes(w))?2:B.some(w=>A.includes(w))?1:0}
-window.Releves={lire,csvOps,compte,meme,montant,date,mots,type,souvenir,lien};
+window.Releves={lire,pdf,csvOps,compte,meme,montant,date,mots,type,souvenir,lien};
 })();
