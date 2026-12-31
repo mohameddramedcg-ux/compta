@@ -34,6 +34,9 @@ h3{font-size:19px;margin-bottom:12px}
 .side ul{list-style:none;margin:2px 0 4px 12px;padding:0 0 0 6px;border-left:1px solid var(--ln)}
 .side .bdg{margin-left:auto;background:var(--yl);color:#1a1a00;border-radius:999px;font-size:12px;font-weight:700;padding:0 7px;line-height:19px}
 .mbar{display:none}
+.side .min{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:4px 12px;margin-bottom:8px;background:none;border:1px solid var(--ln);justify-content:flex-start;color:var(--mu);font-size:14px}.side .min:hover{color:var(--ink);background:var(--pn2)}
+@media(max-width:900px){.side .min{display:none}}
+@media(min-width:901px){.app.mini{display:block}.app.mini .side{display:none}.app.mini .mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:7;background:var(--pn);border-bottom:1px solid var(--ln);height:52px}.app.mini .mbar button{min-height:40px}.app.mini main{max-width:none}.app.mini .split-r{top:64px;height:calc(100vh - 76px)}.app.mini .ca-pv{top:64px;max-height:calc(100vh - 76px)}}
 @media(max-width:900px){.app{display:block}.mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:7;background:var(--pn);border-bottom:1px solid var(--ln);height:52px}.mbar button{min-height:40px}.mbar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side{display:none;position:fixed;top:52px;left:0;right:0;bottom:0;height:auto;border:0}.app.open .side{display:block}}
 main{max-width:1300px;margin:0 auto;padding-top:28px;padding-bottom:64px}
@@ -166,6 +169,7 @@ const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 
 const MENU=[['',[['tableau','Tableau de bord']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
 const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
 let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
+let MN=false;try{MN=localStorage.getItem('compta-menu-min')==='1'}catch(e){}/* menu réduit, sur ordinateur */
 const moGrp=h=>(MENU.find(g=>g[1].some(t=>t[0]===h))||[''])[0],moKeep=()=>{try{localStorage.setItem(MK,JSON.stringify(MO))}catch(e){}};
 const moShow=h=>{const g=moGrp(h);if(g&&!MO.includes(g)){MO.push(g);moKeep()}};
 moShow(location.hash.slice(1));
@@ -574,7 +578,7 @@ function render(){
   const tab=TABS.find(t=>t[0]===location.hash.slice(1))?.[0]||'tableau';
   AM=new Map(S.accounts);
   const sy0=$('.side')?.scrollTop||0;
-  root.innerHTML=`<div class="app"><nav class="side" id="side" aria-label="Rubriques">${menuHTML(tab)}</nav><div><div class="mbar band"><button type="button" data-act="menu" aria-expanded="false" aria-controls="side">Menu</button><b>${TABS.find(t=>t[0]===tab)[1]}</b></div><header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
+  root.innerHTML=`<div class="app${MN?' mini':''}"><nav class="side" id="side" aria-label="Rubriques"><button type="button" class="min" data-act="menuMin"><span aria-hidden="true">«</span>Réduire le menu</button>${menuHTML(tab)}</nav><div><div class="mbar band"><button type="button" data-act="menu" aria-expanded="false" aria-controls="side">Menu</button><b>${TABS.find(t=>t[0]===tab)[1]}</b></div><header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="st" id="st" role="status"></div></header>
 <main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main></div></div>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
@@ -1322,7 +1326,8 @@ const ACT={
   fecNo(){ui.fec=null;render()},
   fecImp(){const F=ui.fec;let n=0;for(const [a,l] of F.acc)ensureAcc(a,l);for(const e of F.E)for(const l of e.lines)if(!AM.has(l[0]))ensureAcc(l[0],'Compte '+l[0]);for(const [j,l] of F.jr)if(!S.journals[j])S.journals[j]=l;
     for(const e of F.E){if(e.date<=S.lock||!fyOf(e.date))continue;if(!S.journals[e.j])S.journals[e.j]=e.j;S.entries.push({...e,id:++S.seq});n++}ui.fec=null;S.sample=false;commit(n+' écritures importées en brouillard depuis le FEC.')},
-  menu(b){const o=$('.app').classList.toggle('open');b.setAttribute('aria-expanded',o);b.textContent=o?'Fermer':'Menu';document.body.style.overflow=o?'hidden':''},
+  menuMin(){MN=!MN;try{localStorage.setItem('compta-menu-min',MN?'1':'0')}catch(e){}$('.app').classList.toggle('mini',MN);$(MN?'.mbar button':'.side .min').focus();dispatchEvent(new Event('resize'))},
+  menu(b){if(matchMedia('(min-width:901px)').matches)return ACT.menuMin();const o=$('.app').classList.toggle('open');b.setAttribute('aria-expanded',o);b.textContent=o?'Fermer':'Menu';document.body.style.overflow=o?'hidden':''},
   menuGrp(b){const g=b.dataset.g,o=!MO.includes(g);MO=o?[...MO,g]:MO.filter(x=>x!==g);moKeep();b.setAttribute('aria-expanded',o);$('#'+b.getAttribute('aria-controls')).hidden=!o},
   relSee(b){ui.rel=b.dataset.id;render();$('#rlv')?.scrollIntoView()},
   relDos(b){const r=RQ.find(x=>x.id===b.dataset.id);if(!r)return;dosOpen(r.dos).then(()=>{ui.rel=r.id;render()})},
