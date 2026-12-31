@@ -158,6 +158,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 <script src="controles.js"></script>
 <script src="gestion.js"></script>
 <script src="outils.js"></script>
+<script src="fiscal.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -183,7 +184,7 @@ const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
 /* Menu de gauche : rubriques regroupées par catégorie, chaque catégorie s'ouvre et se ferme */
-const MENU=[['',[['tableau','Tableau de bord']]],['Pilotage',[['tresorerie','Trésorerie'],['prevision','Prévision et simulateur'],['budget','Budget et réel'],['sig','Soldes intermédiaires (SIG)'],['financement','CAF et financement'],['rapport','Rapport mensuel']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant'],['repetitives','Écritures répétitives'],['paie','Import de la paie'],['frais','Notes de frais'],['pieces','Pièces à demander']]],['Suivi',[['tiers','Clients et fournisseurs'],['relances','Relances clients'],['tva','Déclaration de TVA'],['revision','Réviseur automatique']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cloture','Clôture guidée'],['dossier','Dossier de révision'],['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['cabinet','Vue de tous les dossiers'],['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
+const MENU=[['',[['tableau','Tableau de bord']]],['Pilotage',[['tresorerie','Trésorerie'],['prevision','Prévision et simulateur'],['budget','Budget et réel'],['sig','Soldes intermédiaires (SIG)'],['financement','CAF et financement'],['rapport','Rapport mensuel']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant'],['repetitives','Écritures répétitives'],['paie','Import de la paie'],['frais','Notes de frais'],['pieces','Pièces à demander']]],['Suivi',[['tiers','Clients et fournisseurs'],['relances','Relances clients'],['virements','Règlements fournisseurs'],['echeancier','Échéancier fiscal et social'],['tva','Déclaration de TVA'],['revision','Réviseur automatique']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cloture','Clôture guidée'],['dossier','Dossier de révision'],['liasse','Liasse fiscale'],['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['cabinet','Vue de tous les dossiers'],['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
 const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
 let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
 let MN=false;try{MN=localStorage.getItem('compta-menu-min')==='1'}catch(e){}/* menu réduit, sur ordinateur */
@@ -630,7 +631,7 @@ function render(){
   status();if(PI)PI.monter(root,ui.ch);if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
 }
 
-const V={};let GE=null,OU=null;
+const V={};let GE=null,OU=null,FI=null;
 V.comptes=()=>CA?CA.view():'<p class="empty">Le module des comptes annuels n’a pas pu être chargé.</p>';
 function todoList(){
   const nv=S.entries.filter(e=>inY(e)&&!e.num).length,ds=dotState(S.year),cf=FY(),pf=fyPrev(cf),lf=S.fy[S.fy.length-1];
@@ -641,7 +642,7 @@ function todoList(){
   if(today()>=addD(cf.e,-31)&&!cf.closed&&cutTodo(cf.e,1))T.push(['cutoff','Cut-off au '+fd(cf.e)+' à comptabiliser']);
   {const n=S.loans.reduce((s,l)=>s+empDus(l,today()).length,0);if(n)T.push(['emprunts',n+' échéance'+(n>1?'s':'')+' d’emprunt à passer'])}
   {const q=RQ.filter(r=>r.dos===DOS.cur).length;if(q)T.push(['banque',q+' relevé'+(q>1?'s':'')+' bancaire'+(q>1?'s':'')+' à contrôler'])}
-  if(GE)T.push(...GE.todo());if(OU)T.push(...OU.todo());
+  if(GE)T.push(...GE.todo());if(OU)T.push(...OU.todo());if(FI)T.push(...FI.todo());
   if(!S.siren)T.push(['plan','SIREN à renseigner pour le FEC']);
   return T}
 const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(k)} · ${esc(v)}</option>`).join('');
@@ -1665,7 +1666,8 @@ if(window.Gestion&&PI&&CA){
     draft:d=>{if(!draftEmpty()&&!confirm('Remplacer l’écriture en cours de saisie ?'))return;ui.edit=null;ui.inv=null;ui.draft={...blank(),...d,date:d.date||blank().date};go('saisie')}};
   GE=window.Gestion(CX);
   Object.assign(V,GE.V);Object.assign(ACT,GE.ACT);
-  if(window.Outils){OU=window.Outils(Object.assign(CX,{LT:GE.LT,MENU,fyPrev,pref,pjChips,pjForget,parseCSV,texte:readText,rbAsk,PL:a=>PL.get(a)||BLAB[a]||(RB&&RB.LAB[a])||''}));Object.assign(V,OU.V);Object.assign(ACT,OU.ACT)}}
+  if(window.Outils){OU=window.Outils(Object.assign(CX,{LT:GE.LT,MENU,fyPrev,pref,pjChips,pjForget,parseCSV,texte:readText,rbAsk,PL:a=>PL.get(a)||BLAB[a]||(RB&&RB.LAB[a])||''}));Object.assign(V,OU.V);Object.assign(ACT,OU.ACT)}
+  if(window.Fiscal){FI=window.Fiscal(Object.assign(CX,{LT:GE.LT,tvaCalc:GE.tvaCalc,isCalc:GE.isCalc,cumAt,now:()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return today()+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}}));Object.assign(V,FI.V);Object.assign(ACT,FI.ACT)}}
 for(const t of TABS)if(!V[t[0]])V[t[0]]=()=>'<p class="empty">Ce module n’a pas pu être chargé.</p>';
 function submitEntry(){
   const d=ui.draft,err=t=>{$('#err').textContent=t};
@@ -1722,7 +1724,7 @@ root.addEventListener('input',e=>{const t=e.target;if(GE&&GE.input(t))return;
   else if(t.id==='cl-q'||t.id==='cl-r'){cl()[t.id==='cl-q'?'q':'rep']=t.value;if(t.id==='cl-q')$('#cl-v').value=clText(false)}
   else if(t.id==='fq'){ui.fq=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
-root.addEventListener('change',async e=>{const t=e.target;if(GE&&GE.change(t)||OU&&OU.change(t))return;
+root.addEventListener('change',async e=>{const t=e.target;if(GE&&GE.change(t)||OU&&OU.change(t)||FI&&FI.change(t))return;
   if(t.id==='fj'||t.id==='fm'){ui[t.id]=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='pr-k'){if(t.value==='x'){const P=PR();ui.pr={k:'x',a:P.a,b:P.b}}else ui.pr={k:t.value};render();$('#pr-k')?.focus()}
   else if(t.id==='pr-a'||t.id==='pr-b'){let a=$('#pr-a').value,b=$('#pr-b').value;if(okDate(a)&&okDate(b)){if(a>b){if(t.id==='pr-a')b=finM(a);else a=b.slice(0,8)+'01'}ui.pr={k:'x',a,b};const i=t.id;render();$('#'+i)?.focus()}}
@@ -1762,7 +1764,7 @@ root.addEventListener('change',async e=>{const t=e.target;if(GE&&GE.change(t)||O
   else if(t.id==='bk-rules'){S.rules=t.value;save();bkFresh()}
   else if(t.id==='fecf'&&t.files[0]){const f=t.files[0];try{ui.fec={name:f.name,...parseFEC(await readText(f))};render()}catch(x){$('#fecerr').textContent=typeof x==='string'?x:'Fichier illisible.'}}
   else if(t.id==='imp'&&t.files[0]){try{const o=JSON.parse(await readText(t.files[0]));if(!o||!Array.isArray(o.entries)||!Array.isArray(o.accounts))throw 0;S=migrate(o);commit('Sauvegarde importée : '+S.entries.length+' écritures, '+S.assets.length+' immobilisations.')}catch(x){$('#imperr').textContent='Fichier de sauvegarde invalide.'}}});
-root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(GE&&GE.submit(f)||OU&&OU.submit(f))return;
+root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(GE&&GE.submit(f)||OU&&OU.submit(f)||FI&&FI.submit(f))return;
   if(f.id==='ef')submitEntry();
   else if(f.id==='rbf')rbAsk($('#rb-q').value);
   else if(f.id==='afff')submitAff();

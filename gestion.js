@@ -286,7 +286,7 @@ function submit(f){
   return false}
 const releve=(a,d,s)=>{G().rap=[...G().rap.filter(r=>r.a!==a||r.d!==d),{a,d,s}].sort((x,y)=>x.d<y.d?-1:1).slice(-120)};
 const defaut=window.Gestion.defaut;
-return {V,ACT:A,change,input,submit,todo,lettres,releve,defaut,recu,revue,LT};
+return {V,ACT:A,change,input,submit,todo,lettres,releve,defaut,recu,revue,LT,tvaCalc,isCalc};
 };
 /* Réglages et suivis d'un dossier, avec leurs valeurs de départ */
-window.Gestion.defaut=g=>{g=g&&typeof g==='object'?g:{};for(const [k,v] of Object.entries({let:[],no:[],al:{},ti:{},dl:30,tva:{r:'T',enc:false},rec:{},ig:{},rap:[],pi:{},clo:{},is:{},rn:{},sim:{},mail:'',rel:{},rt:'',ent:'',bud:{},dr:{},nf:[],ve:[]}))if(g[k]==null)g[k]=v;return g};
+window.Gestion.defaut=g=>{g=g&&typeof g==='object'?g:{};for(const [k,v] of Object.entries({let:[],no:[],al:{},ti:{},dl:30,tva:{r:'T',enc:false},rec:{},ig:{},rap:[],pi:{},clo:{},is:{},rn:{},sim:{},mail:'',rel:{},rt:'',ent:'',bud:{},dr:{},nf:[],ve:[],ec:{},li:{},vir:[],sp:{}}))if(g[k]==null)g[k]=v;for(const [k,v] of [['ok',{}],['is',{}],['man',[]]])if(g.ec[k]==null)g.ec[k]=v;return g};

@@ -20,6 +20,9 @@ Logiciel de comptabilité en partie double, en une seule page web (HTML, CSS et 
 - **Écritures répétitives**, **pièces à demander** (mail préparé, pièces reçues rattachées au paiement), **vue de tous les dossiers**
 - **Prévision de trésorerie** avec simulateur, **clôture guidée** avec stock final et impôt sur les sociétés, **rapport mensuel** en deux pages pour le client (`gestion.js`)
 - **Relances clients** en trois niveaux, avec pénalités et indemnité forfaitaire ; **budget comparé au réel** ; **dossier de révision** compte par compte (`outils.js`)
+- **Échéancier fiscal et social** (`fiscal.js`) : TVA, impôt sur les sociétés, CFE, cotisations, liasse, approbation et dépôt des comptes, avec montants estimés, vue de tous les dossiers et fichier `.ics` pour l'agenda du téléphone
+- **Préparation de la liasse** du régime simplifié : 2065 et cases des 2033-A à E remplies depuis la balance, comptes repris sous chaque case, contrôles, export Excel et PDF. Le logiciel ne télédéclare pas ; 2033-F et G restent à remplir à la main
+- **Règlements fournisseurs** : factures à payer à cocher, contrôle des IBAN, alerte quand un IBAN change, fichier de virements SEPA (pain.001.001.09 ou .03) à déposer puis valider à la banque. Les IBAN sont enregistrés avec les autres données du dossier
 - **Import de la paie** (bulletins, récapitulatif ou fichier d'écritures) et **notes de frais** (tickets photographiés, barème kilométrique)
 - **Barre de recherche** (Ctrl K) : pages, tiers, comptes, écritures, dossiers
 - **Cut-off et arrêtés** : période concernée sur chaque facture (lue par le robot quand elle est imprimée), charges et produits constatés d'avance (486, 487), factures non parvenues et à établir (4081, 4181, avec TVA), charges à payer, intérêts courus ; comptabilisation à la date d'arrêté choisie et extourne le lendemain ; bilan et résultat à cette date
