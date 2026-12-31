@@ -715,5 +715,5 @@ function mount(){
     else return;
     if(a!=='reset'&&a!=='resetNo')api.save();slotsKey='';api.render()});
 }
-return{ensure,unmount,view:()=>{ensure(S());return editor()},mount,check:()=>{const N=year(cur());return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
+return{sig,SG,ensure,unmount,view:()=>{ensure(S());return editor()},mount,check:()=>{const N=year(cur());return{actif:N.b.A.T3,passif:N.b.P.T5,res:N.c.V.R,resB:N.b.P.res,sig:N.g.V.RN,net:N.b.A.T3.b-N.b.A.T3.a}}};
 };

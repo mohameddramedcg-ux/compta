@@ -52,7 +52,12 @@ main{max-width:1300px;margin:0 auto;padding-top:28px;padding-bottom:64px}
 .panel{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:18px}
 .fig{position:relative;min-height:320px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-#ch text{fill:var(--mu);font-size:13px}
+svg[data-ch] text{fill:var(--mu);font-size:13px}svg[data-ch] text.v{fill:var(--ink);font-weight:600}svg[data-ch] text.l{fill:var(--ink)}svg[data-ch] .hz,svg[data-ch] .hz0{fill:transparent}.hit{outline:none}.hit.on .hz,.hit:focus-visible .hz{fill:rgba(255,255,255,.06)}.hit .cr{opacity:0;stroke:var(--mu)}.hit circle.cr{stroke:var(--pn);stroke-width:2}.hit.on .cr{opacity:1}
+#bulle{position:fixed;z-index:60;pointer-events:none;display:none;background:#0c1640;border:1px solid #5b69a8;border-radius:8px;padding:8px 12px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:290px}#bulle p{margin:0 0 4px;color:var(--mu);font-size:13px}#bulle div{display:flex;align-items:center;gap:8px}#bulle i{width:14px;height:3px;border-radius:2px;flex:none}#bulle span{color:var(--mu)}
+.pbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:20px}.pbar input,.pbar select{width:auto;max-width:100%}.pbar input[type=search]{width:100%}
+details>summary{cursor:pointer;color:var(--mu);font-size:14px;padding:8px 0 0}.note a{color:var(--tl)}
+.tt th,.tt td{white-space:nowrap}.tt td:first-child,.tt th:first-child{position:sticky;left:0;background:var(--pn);z-index:1}
+button.lk{background:none;border:0;min-height:0;padding:0;color:var(--tl);font-size:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;color:var(--mu);margin-bottom:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px;align-items:start}
@@ -143,6 +148,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 <script src="robot.js"></script>
 <script src="releves.js"></script>
 <script src="emprunts.js"></script>
+<script src="pilotage.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -168,7 +174,7 @@ const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
 /* Menu de gauche : rubriques regroupées par catégorie, chaque catégorie s'ouvre et se ferme */
-const MENU=[['',[['tableau','Tableau de bord']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
+const MENU=[['',[['tableau','Tableau de bord']]],['Pilotage',[['tresorerie','Trésorerie'],['sig','Soldes intermédiaires (SIG)'],['financement','CAF et financement']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
 const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
 let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
 let MN=false;try{MN=localStorage.getItem('compta-menu-min')==='1'}catch(e){}/* menu réduit, sur ordinateur */
@@ -251,7 +257,7 @@ if(dosCur().name!==S.company&&!fresh){dosCur().name=S.company;dosKeep()}
 
 const lab=a=>AM.get(a)||'';
 const blank=()=>({date:inFY(FY(),today())&&today()>S.lock?today():'',pd:'',j:'VT',ref:'',lib:'',lines:[{a:'',d:'',c:''},{a:'',d:'',c:''}]});
-const ui={draft:null,edit:null,gl:'512',fq:'',fj:'',fm:'',flash:'',del:null,clr:false,val:null,openA:null,ces:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null};
+const ui={draft:null,edit:null,glf:null,pr:null,fq:'',fj:'',fm:'',flash:'',del:null,clr:false,val:null,openA:null,ces:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null};
 const FY=()=>S.fy.find(f=>f.e===S.year)||S.fy[S.fy.length-1];
 const fyOf=d=>S.fy.find(f=>d>=f.s&&d<=f.e)||null;
 const fyPrev=f=>S.fy[S.fy.indexOf(f)-1]||null,fyNext=f=>S.fy[S.fy.indexOf(f)+1]||null;
@@ -265,7 +271,6 @@ if(fresh)validate('2026-09-30','2026-10-05');
 const sortE=()=>S.entries.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
 function totals(f){const m=new Map();for(const e of S.entries){if(f&&!f(e))continue;for(const [a,d,c] of e.lines){const x=m.get(a)||{d:0,c:0};x.d+=d;x.c+=c;m.set(a,x)}}return m}
 const sp=(m,p)=>{let s=0;for(const [a,v] of m)if(a.startsWith(p))s+=v.d-v.c;return s};
-function monthly(){const f=FY(),o=[],end=f.e.slice(0,7);let y=+f.s.slice(0,4),m=+f.s.slice(5,7);for(let i=0;i<36;i++){const k=y+'-'+pad(m);o.push({k,p:0,c:0});if(k>=end)break;if(++m>12){m=1;y++}}const ix=new Map(o.map((x,i)=>[x.k,i]));for(const e of S.entries){if(!inY(e))continue;const i=ix.get(e.date.slice(0,7));if(i==null)continue;for(const [a,d,c] of e.lines){if(a[0]==='7')o[i].p+=c-d;if(a[0]==='6')o[i].c+=d-c}}return o}
 function ensureAcc(n,l){if(!S.accounts.some(a=>a[0]===n))S.accounts.push([n,l]);if(!AM.has(n))AM.set(n,l)}
 const PL=new Map(PCG);
 const need=n=>ensureAcc(n,PL.get(n)||'Compte '+n);
@@ -602,6 +607,7 @@ function balImport(){
 
 const CA=window.ComptesAnnuels?window.ComptesAnnuels({S:()=>S,totals,lab:a=>lab(a),esc,save,render,fy:()=>{const f=FY();return {cur:fyInfo(f),prev:fyInfo(fyPrev(f))}}}):null;
 function render(){
+  ui.ch={};ui.xp=null;
   const tab=TABS.find(t=>t[0]===location.hash.slice(1))?.[0]||'tableau';
   AM=new Map(S.accounts);
   const sy0=$('.side')?.scrollTop||0;
@@ -610,16 +616,12 @@ function render(){
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
   $('.side').scrollTop=sy0;
-  status();if(tab==='tableau')chart();if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
+  status();if(PI)PI.monter(root,ui.ch);if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
 }
 
 const V={};
 V.comptes=()=>CA?CA.view():'<p class="empty">Le module des comptes annuels n’a pas pu être chargé.</p>';
-V.tableau=()=>{
-  const m=totals(inY),prod=-sp(m,'7'),chg=sp(m,'6'),res=prod-chg,ca=-sp(m,'70'),tre=sp(m,'51')+sp(m,'53'),cli=sp(m,'411'),tva=-sp(m,'4457')-sp(m,'4456');
-  const mo=monthly();let last=-1;mo.forEach((x,i)=>{if(x.p||x.c)last=i});
-  const ch=[...m].filter(([a])=>a[0]==='6').map(([a,v])=>[a,v.d-v.c]).sort((x,y)=>y[1]-x[1]).slice(0,7),mx=ch[0]?.[1]||1;
-  const rec=S.entries.filter(inY).slice(-7).reverse(),evo=last>0&&mo[last-1].p?Math.round((mo[last].p/mo[last-1].p-1)*100):null;
+function todoList(){
   const nv=S.entries.filter(e=>inY(e)&&!e.num).length,ds=dotState(S.year),cf=FY(),pf=fyPrev(cf),lf=S.fy[S.fy.length-1];
   const T=[];if(nv)T.push(['journal',nv+' écriture'+(nv>1?'s':'')+' à valider']);if(ds.todo)T.push(['immobilisations','Dotations '+YL()+' : '+ds.txt.toLowerCase()]);
   if(pf&&S.entries.some(e=>inFY(pf,e.date))&&!S.entries.some(e=>e.j==='AN'&&inY(e)))T.push(['etats','À-nouveaux '+YL()+' à générer depuis '+fyLab(pf)]);
@@ -629,29 +631,7 @@ V.tableau=()=>{
   {const n=S.loans.reduce((s,l)=>s+empDus(l,today()).length,0);if(n)T.push(['emprunts',n+' échéance'+(n>1?'s':'')+' d’emprunt à passer'])}
   {const q=RQ.filter(r=>r.dos===DOS.cur).length;if(q)T.push(['banque',q+' relevé'+(q>1?'s':'')+' bancaire'+(q>1?'s':'')+' à contrôler'])}
   if(!S.siren)T.push(['plan','SIREN à renseigner pour le FEC']);
-  const K=[['Chiffre d’affaires HT',ca,last>=0?`${MOIS[+mo[last].k.slice(5)-1]} : ${eur(mo[last].p)}${evo!==null?` (${evo>0?'+':''}${evo} %)`:''}`:'Aucune vente'],['Charges',chg,'Classe 6'],['Résultat',res,res>=0?'Bénéfice':'Perte'],['Trésorerie',tre,'Banque et caisse'],['Clients à encaisser',cli,'Compte 411'],['TVA à reverser',tva,'Collectée moins déductible']];
-  return `<div class="head"><div><h2>Résultat ${esc(YL())} : ${eur(res)}${last>=0?` sur ${last+1} mois`:''}</h2><p>${prod?`${res>=0?'Marge nette':'Perte'} de ${Math.abs(Math.round(res/prod*100))} % des produits. `:''}${cli?`${eur(cli)} de factures restent à encaisser.`:''}${S.sample?' Données d’exemple d’une SARL fictive : effacez-les dans Paramètres.':''}</p></div><a class="btn pri" href="#saisie">Nouvelle écriture</a></div>
-${T.length?`<nav class="todo" aria-label="À faire">${T.map(([h,t])=>`<a href="#${h}">${esc(t)}</a>`).join('')}</nav>`:''}
-<div class="kpis">${K.map(([l,v,s])=>`<div class="kpi"><span>${l}</span><b class="${l==='Résultat'?(v>=0?'ok':'bad'):''}">${eur(v)}</b><small>${esc(s)}</small></div>`).join('')}</div>
-<div class="panel"><div class="legend"><span><i style="background:var(--tl)"></i>Produits</span><span><i style="background:var(--rd)"></i>Charges</span><span>Montants hors taxes, par mois</span></div><div class="fig"><svg id="ch" role="img" aria-label="Produits et charges par mois"></svg></div></div>
-<div class="cols"><div class="panel"><h3>Principales charges</h3>${ch.length?ch.map(([a,v])=>`<div class="r"><span><span class="acc">${esc(a)}</span> ${esc(lab(a))}</span><span class="n">${eur(v)}</span><div class="bar" style="width:${Math.max(1,v/mx*100)}%"></div></div>`).join(''):'<p class="empty">Aucune charge enregistrée.</p>'}</div>
-<div class="panel"><h3>Dernières écritures</h3>${rec.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Libellé</th><th class="n">Montant</th></tr></thead><tbody>${rec.map(e=>`<tr><td class="n" style="text-align:left">${fd(e.date)}</td><td>${esc(e.lib)}<span class="al">${esc(e.j)} · ${esc(e.ref)}${e.num?' · validée':''}</span></td><td class="n">${eur(e.lines.reduce((s,l)=>s+l[1],0))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune écriture sur cet exercice.</p>'}</div></div>`;
-};
-
-let ro=null;
-function chart(){
-  const s=$('#ch');if(!s)return;
-  const nice=x=>{const p=10**Math.floor(Math.log10(x));for(const k of [1,2,5,10])if(k*p>=x)return k*p};
-  const lb=v=>v>=100000?(v/100000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' k€':Math.round(v/100)+' €';
-  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-    const mo=monthly(),mx=Math.max(100,...mo.map(x=>Math.max(x.p,x.c))),st=nice(mx/4),top=Math.ceil(mx/st)*st;
-    const L=W<520?46:62,R=6,T=10,B=26,pw=(W-L-R)/mo.length,bw=Math.max(3,Math.min(pw*.36,24)),y=v=>T+(H-T-B)*(1-Math.max(0,v)/top);let g='';
-    for(let v=0;v<=top;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3772"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${lb(v)}</text>`;
-    mo.forEach((x,i)=>{const cx=L+i*pw+pw/2,ml=MOIS[+x.k.slice(5)-1];g+=`<rect x="${cx-bw-1}" y="${y(x.p)}" width="${bw}" height="${y(0)-y(x.p)}" rx="2" fill="var(--tl)"><title>${ml} ${x.k.slice(0,4)} · produits ${eur(x.p)}</title></rect><rect x="${cx+1}" y="${y(x.c)}" width="${bw}" height="${y(0)-y(x.c)}" rx="2" fill="var(--rd)"><title>${ml} ${x.k.slice(0,4)} · charges ${eur(x.c)}</title></rect><text x="${cx}" y="${H-6}" text-anchor="middle">${W<520||mo.length>14?ml[0].toUpperCase():ml}</text>`});
-    s.innerHTML=g};
-  ro?.disconnect();ro=new ResizeObserver(draw);ro.observe(s);
-}
-
+  return T}
 const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(k)} · ${esc(v)}</option>`).join('');
 /* Sous le numéro de compte : son intitulé, ou de quoi le créer s'il n'existe pas */
 function accParent(a){for(let k=a.length-1;k>=2;k--){const p=a.slice(0,k),l=AM.get(p)||PL.get(p);if(l)return p+' '+l}return ''}
@@ -720,24 +700,143 @@ ${ui.val?`<div style="grid-column:span 2"><p style="margin:0 0 8px">${ui.val.n?`
 <div class="scroll"><table><thead><tr><th>Date</th><th>N°</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th>Compte</th><th class="n">Débit</th><th class="n">Crédit</th><th></th></tr></thead><tbody id="jb">${jRows()}</tbody></table></div>`;
 };
 
-V['grand-livre']=()=>{
-  const used=[...new Set(S.entries.filter(inY).flatMap(e=>e.lines.map(l=>l[0])))].sort();if(!used.includes(ui.gl))ui.gl=used[0]||'';
-  let s=0,D=0,C=0;const rows=[];
-  for(const e of S.entries)if(inY(e))for(const [a,d,c] of e.lines)if(a===ui.gl){s+=d-c;D+=d;C+=c;rows.push(`<tr><td class="n" style="text-align:left">${fd(e.date)}</td><td>${esc(e.j)}</td><td style="white-space:nowrap">${esc(e.ref)}</td><td style="min-width:11em">${esc(e.lib)}</td><td class="n">${num(d)}</td><td class="n">${num(c)}</td><td class="n">${eur(Math.abs(s))} ${s>0?'D':s<0?'C':''}</td></tr>`)}
-  return `<div class="head"><div><h2>${ui.gl?`${esc(ui.gl)} · ${esc(lab(ui.gl))}`:'Grand livre'}</h2><p>${ui.gl?`Solde ${s>=0?'débiteur':'créditeur'} de ${eur(Math.abs(s))} au terme de ${rows.length} mouvement${rows.length>1?'s':''}.`:'Aucun mouvement sur cet exercice.'}</p></div><div style="min-width:16em"><label for="gl">Compte</label><select id="gl">${used.map(a=>`<option value="${esc(a)}"${a===ui.gl?' selected':''}>${esc(a)} · ${esc(lab(a))}</option>`).join('')}</select></div></div>
-<div class="scroll"><table><thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th class="n">Débit</th><th class="n">Crédit</th><th class="n">Solde</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="7" class="empty">Aucun mouvement.</td></tr>'}</tbody>${rows.length?`<tfoot><tr class="tot"><td colspan="4">Totaux</td><td class="n">${num(D)}</td><td class="n">${num(C)}</td><td class="n">${eur(Math.abs(s))} ${s>0?'D':s<0?'C':''}</td></tr></tfoot>`:''}</table></div>`;
-};
+/* ---------- Pilotage : période commune au tableau de bord, à la trésorerie, aux SIG, au financement, au grand livre et à la balance ---------- */
+const PI=window.Pilotage;
+const tri=f=>{const o=[],n=fyMonths(f);for(let i=0,q=1;i<n;i+=3,q++){const s=i?shiftM(f.s.slice(0,8)+'01',i):f.s,e=finM(shiftM(f.s.slice(0,8)+'01',Math.min(n,i+3)-1));o.push(['t'+q,'Trimestre '+q,s,e>f.e?f.e:e])}return o};
+function perList(){const f=FY(),p=fyPrev(f),L=[['fy','Exercice '+fyLab(f),f.s,f.e]],lm=addD(today().slice(0,8)+'01',-1);
+  if(inFY(f,lm)&&lm<f.e)L.push(['lm','Du début d’exercice au '+fd(lm),f.s,lm]);const m0=today().slice(0,8)+'01';if(fyOf(m0))L.push(['mc','Mois en cours',m0,finM(m0)]);
+  if(fyOf(lm))L.push(['md','Mois dernier',lm.slice(0,8)+'01',lm]);if(fyMonths(f)>3)L.push(...tri(f));if(p)L.push(['fp','Exercice '+fyLab(p),p.s,p.e]);if(S.fy.length>1)L.push(['tt','Tous les exercices',S.fy[0].s,S.fy[S.fy.length-1].e]);return L}
+function PR(){const q=ui.pr||{k:'fy'},L=perList(),x=L.find(z=>z[0]===q.k);if(q.k==='x')return {k:'x',a:q.a,b:q.b,t:'du '+fd(q.a)+' au '+fd(q.b)};const z=x||L[0];return {k:z[0],a:z[2],b:z[3],t:z[0]==='fy'||z[0]==='fp'?'de l’'+z[1].toLowerCase():'du '+fd(z[2])+' au '+fd(z[3])}}
+/* Même période un an plus tôt */
+function PRav(P){const f=S.fy.find(f=>f.s===P.a&&f.e===P.b),p=f&&fyPrev(f);if(p)return {a:p.s,b:p.e};const y=d=>{const e=finM(d)===d,s=shiftM(d.slice(0,8)+'01',-12);return e?finM(s):s.slice(0,8)+d.slice(8)};const a=y(P.a),b=y(P.b);return a<S.fy[0].s?null:{a,b}}
+const perBar=(extra='',exp=true)=>{const P=PR();return `<div class="pbar"><div><label for="pr-k">Période</label><select id="pr-k">${perList().map(([k,l])=>`<option value="${k}"${k===P.k?' selected':''}>${esc(l)}</option>`).join('')}<option value="x"${P.k==='x'?' selected':''}>Dates au choix</option></select></div><div><label for="pr-a">Du</label><input type="date" id="pr-a" value="${P.a}"></div><div><label for="pr-b">Au</label><input type="date" id="pr-b" value="${P.b}"></div>${extra}${exp?'<div class="acts" style="margin-left:auto"><button type="button" data-act="xpX">Exporter en Excel</button><button type="button" data-act="xpP">Imprimer ou PDF</button></div>':''}</div>`};
+const enP=P=>e=>e.date>=P.a&&e.date<=P.b,balM=m=>new Map([...m].map(([a,v])=>[a,v.d-v.c]));
+/* Soldes à une date : depuis les derniers à-nouveaux, ou cumul depuis l'origine */
+function balA(D){let s='';for(const f of S.fy)if(f.s<=D&&S.entries.some(e=>e.j==='AN'&&e.date===f.s))s=f.s;return balM(totals(e=>e.date<=D&&e.date>=s))}
+const ouvA=a=>S.entries.some(e=>e.j==='AN'&&e.date===a)?balM(totals(e=>e.j==='AN'&&e.date===a)):balA(addD(a,-1));
+const aFlux=P=>!!P&&S.entries.some(e=>enP(P)(e)&&e.j!=='AN'&&e.lines.some(l=>/^[67]/.test(l[0])));
+const resB=P=>{const m=new Map([...balM(totals(e=>enP(P)(e)&&e.j!=='AN'))].filter(x=>/^[67]/.test(x[0])));return {m,g:CA?CA.sig(m).V:{}}};
+const moT=k=>MOIS[+k.slice(5)-1]+' '+k.slice(0,4);
+function parMois(P){const M=PI.mois(P.a,P.b),ix=new Map(M.map((k,i)=>[k,i])),p=M.map(()=>0),c=M.map(()=>0);let last=-1;for(const e of S.entries)if(enP(P)(e)&&e.j!=='AN')for(const l of e.lines){const i=ix.get(e.date.slice(0,7));if(l[0][0]==='7'){p[i]+=l[2]-l[1];if(i>last)last=i}else if(l[0][0]==='6'){c[i]+=l[1]-l[2];if(i>last)last=i}}return {M,p,c,r:M.map((_,i)=>p[i]-c[i]),last}}
+const catM=M=>M.map(k=>({t:moT(k),c:M.length>12?MOIS[+k.slice(5)-1][0].toUpperCase()+(k.slice(5)==='01'?' '+k.slice(2,4):''):MOIS[+k.slice(5)-1]}));
+const fig=(id,f,h,al)=>{ui.ch[id]=f;return `<div class="fig" style="min-height:0;height:${h}px"><svg data-ch="${id}" role="group" aria-label="${esc(al)}"></svg></div>`};
+const leg=L=>`<div class="legend">${L.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
+/* Tableau commun à l'écran, à l'impression et à Excel */
+const celH=(v,f)=>v==null||v===''?'':f==='m'?(typeof v==='number'?NF.format(v/100+0):esc(v)):f==='d'?(/^\d{4}-/.test(v)?fd(v):esc(v)):f==='p'?(typeof v==='number'?(v*100).toLocaleString('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1})+' %':esc(v)):esc(v);
+const tabH=(m,cap)=>`<div class="scroll"><table${m.cl?` class="${m.cl}"`:''}><thead><tr>${m.c.map(c=>`<th${c.f==='m'||c.f==='p'?' class="n"':''}>${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${m.r.map(r=>r.h?`<tr class="cls"><td colspan="${m.c.length}">${esc(r.h)}</td></tr>`:`<tr${r.b?' class="tot"':''}>${r.v.map((v,i)=>`<td${m.c[i].f==='m'||m.c[i].f==='p'?' class="n"':m.c[i].f==='d'?' class="n" style="text-align:left"':m.c[i].w>30?' style="min-width:11em"':''}>${celH(v,m.c[i].f)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${m.c.length}" class="empty">${cap||'Aucun mouvement sur cette période.'}</td></tr>`}</tbody></table></div>`;
+function xpDo(t,imp){if(!ui.xp)return;const x=ui.xp(),nom=(x.f+'-'+(S.company||'dossier')+'-'+x.d).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'-').toLowerCase(),ti=[S.company+' · '+x.t,'Édité le '+fd(today())];
+  if(!imp){const F=x.s.map(m=>({n:m.n,titre:ti,c:m.c,filtre:m.filtre,r:m.r.map(r=>r.h?{v:[r.h],b:true}:r)})),u=URL.createObjectURL(PI.xlsx(F)),a=document.createElement('a');a.href=u;a.download=nom+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
+  $('#impr')?.remove();const f=document.createElement('iframe');f.id='impr';f.title='Impression';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);const d=f.contentDocument;
+  d.open();d.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(nom)}</title><style>@page{size:A4 ${x.p?'landscape':'portrait'};margin:11mm}body{font:9pt Arial,sans-serif;color:#111}h1{font-size:14pt;margin:0 0 2mm}h2{font-size:11pt;margin:6mm 0 2mm}p{margin:0 0 4mm;color:#444}table{width:100%;border-collapse:collapse}th{text-align:left;border-bottom:1.5px solid #333;padding:3px 4px;font-size:8pt}td{padding:2.5px 4px;border-bottom:1px solid #ddd;vertical-align:top}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}thead{display:table-header-group}.cls td{font-weight:700;background:#eef1fb}.tot td{font-weight:700;border-top:1px solid #333}</style></head><body><h1>${esc(ti[0])}</h1><p>${ti[1]}</p>${(x.i?x.i():x.s).map(m=>(x.s.length>1?`<h2>${esc(m.n)}</h2>`:'')+tabH(m)).join('')}</body></html>`);d.close();setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print()},150)}
+const evoT=(v,o)=>{if(o==null||!o)return '';const p=(v-o)/Math.abs(o)*100;return Math.abs(p)>=1000?'':(p>=0?'▲ +':'▼ ')+p.toLocaleString('fr-FR',{maximumFractionDigits:1})+' % sur un an'};
 
+V.tableau=()=>{
+  const P=PR(),Av=PRav(P),av=aFlux(Av)?resB(Av):null,{m,g}=resB(P),J=parMois(P),caf=PI.caf(m,g),ba=balA(P.b),eq=PI.equilibre(ba),T=PI.tresorerie(S.entries,P.a,P.b,PI.somme(ouvA(P.a),PI.TR)),cf=FY(),ca=g.ca||0,res=caf.RN;
+  const cli=PI.somme(ba,/^41(?!9)/),fou=-PI.somme(ba,/^40/),tva=-PI.somme(ba,/^445/),nj0=nj(P.a,P.b),nm=J.last+1;
+  const sal=PI.somme(m,/^64/),k=(l,v,s,c)=>`<div class="kpi"><span>${l}</span><b class="${c||''}">${eur(v)}</b><small>${s||'&nbsp;'}</small></div>`,pct=v=>ca>0?(v/ca*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' % du chiffre d’affaires':'';
+  const TD=todoList(),ch=[...m].filter(([a])=>a[0]==='6').map(([a,v])=>[a,v]).sort((x,y)=>y[1]-x[1]),mx=ch[0]?.[1]||1,rec=S.entries.filter(enP(P)).slice(-6).reverse();
+  const pt=tresoPts(T,P);let cum=null;if(av){const B=parMois(Av);cum=[J,B]}
+  ui.xp=()=>({f:'tableau-de-bord',d:P.b,t:'Tableau de bord '+P.t,s:[{n:'Indicateurs',c:[{t:'Indicateur',w:42},{t:'Montant',f:'m',w:16},...(av?[{t:'Un an plus tôt',f:'m',w:16}]:[])],r:[['Chiffre d’affaires HT',ca,av?.g.ca],['Valeur ajoutée',g.VA,av?.g.VA],['Excédent brut d’exploitation',g.EBE,av?.g.EBE],['Résultat',res,av?.g.RN],['Capacité d’autofinancement',caf.v,av&&PI.caf(av.m,av.g).v],['Trésorerie',eq.T],['Fonds de roulement',eq.FR],['Besoin en fonds de roulement',eq.BFR],['Clients à encaisser',cli],['Fournisseurs à payer',fou],['TVA à reverser',tva]].map(v=>({v:av?[v[0],v[1],v[2]??'']:v.slice(0,2)}))},modMois(J)]});
+  const mb=mod=>`<details><summary>Voir les chiffres</summary>${tabH(mod)}</details>`;
+  return `<div class="head"><div><h2>Résultat ${esc(P.t)} : ${eur(res)}</h2><p>${ca>0?`${res>=0?'Soit':'Perte de'} ${Math.abs(res/ca*100).toLocaleString('fr-FR',{maximumFractionDigits:1})} % du chiffre d’affaires. `:''}${cli>0?`${eur(cli)} restent à encaisser des clients.`:''}${S.sample?' Données d’exemple d’une SARL fictive : effacez-les dans Paramètres.':''}</p></div><a class="btn pri" href="#saisie">Nouvelle écriture</a></div>
+${perBar()}${TD.length?`<nav class="todo" aria-label="À faire">${TD.map(([h,t])=>`<a href="#${h}">${esc(t)}</a>`).join('')}</nav>`:''}
+<div class="kpis k4">${k('Chiffre d’affaires HT',ca,evoT(ca,av?.g.ca)||(nm?eur(ca/nm)+' par mois en moyenne':''))}${k('Excédent brut d’exploitation',g.EBE||0,evoT(g.EBE,av?.g.EBE)||pct(g.EBE||0))}${k('Résultat',res,evoT(res,av?.g.RN)||(res>=0?'Bénéfice':'Perte'),res>=0?'ok':'bad')}${k('Capacité d’autofinancement',caf.v,'Argent dégagé par l’activité')}
+${k('Trésorerie',eq.T,'Au '+fd(P.b),eq.T<0?'bad':'')}${k('Clients à encaisser',cli,ca>0&&cli>0?Math.round(cli/(ca*1.2)*Math.min(nj0,nj(P.a,T.last||P.b)))+' jours de ventes environ':'Comptes 41')}${k('Fournisseurs à payer',fou,'Comptes 40')}${k(tva>=0?'TVA à reverser':'Crédit de TVA',Math.abs(tva),'Au '+fd(P.b))}</div>
+<div class="cols" style="margin-top:0"><div class="panel"><h3>Produits et charges par mois</h3>${leg([[PI.C.plus,'Produits'],[PI.C.moins,'Charges']])}${fig('pc',PI.barres(catM(J.M),[{n:'Produits',c:PI.C.plus,v:J.p},{n:'Charges',c:PI.C.moins,v:J.c}]),290,'Produits et charges par mois')}${mb(modMois(J))}</div>
+<div class="panel"><h3>Trésorerie jour après jour</h3><p class="note" style="margin:0 0 8px">Solde des comptes de banque et de caisse, jusqu’à la dernière opération.</p>${fig('tr',PI.courbe(pt,'Trésorerie'),290,'Évolution de la trésorerie')}<p class="note" style="margin:8px 0 0"><a href="#tresorerie">Ouvrir le tableau de trésorerie</a></p></div></div>
+<div class="cols"><div class="panel"><h3>Résultat de chaque mois</h3>${leg([[PI.C.plus,'Bénéfice'],[PI.C.moins,'Perte']])}${fig('rm',PI.barres(catM(J.M),[{n:'Résultat',c:v=>v<0?PI.C.moins:PI.C.plus,v:J.r}]),250,'Résultat par mois')}</div>
+<div class="panel"><h3>${cum?'Chiffre d’affaires comparé à l’an dernier':'Du chiffre d’affaires au résultat'}</h3>${cum?leg([[PI.C.solde,'Cette période'],[PI.C.autre,'Un an plus tôt']])+fig('cu',PI.barres(catM(J.M),[{n:'Cette période',c:PI.C.solde,v:caMois(P,J.M)},{n:'Un an plus tôt',c:PI.C.autre,v:caMois(Av,PI.mois(Av.a,Av.b)).concat(Array(24).fill(0)).slice(0,J.M.length)}]),250,'Chiffre d’affaires par mois, comparé'):fig('ca',PI.cascade(casc(g,1)),250,'Du chiffre d’affaires au résultat')}</div></div>
+<div class="cols"><div class="panel"><h3>Principales charges</h3>${ch.length?ch.slice(0,8).map(([a,v])=>`<div class="r"><span><span class="acc">${esc(a)}</span> ${esc(lab(a))}</span><span class="n">${eur(v)}</span><div class="bar" style="background:${PI.C.moins};width:${Math.max(1,v/mx*100)}%"></div></div>`).join('')+(ch.length>8?`<p class="note">Et ${ch.length-8} autre${ch.length>9?'s':''} compte${ch.length>9?'s':''} de charges, pour ${eur(ch.slice(8).reduce((s,x)=>s+x[1],0))}.</p>`:''):'<p class="empty">Aucune charge sur cette période.</p>'}${sal&&ca>0?`<p class="note">Le personnel représente ${esc(pct(sal))}.</p>`:''}</div>
+<div class="panel"><h3>Équilibre financier au ${fd(P.b)}</h3>${fig('eq',PI.cascade([{l:'Fonds de roulement',v:eq.FR,t:1},{l:'Besoin en fonds de roulement',v:-eq.BFR},{l:'Trésorerie',v:eq.T,t:1}]),130,'Équilibre financier')}<p class="note">Le fonds de roulement est l’argent stable de l’entreprise. Le besoin finance les clients et les stocks, moins les dettes courantes. La différence est en banque.</p>
+<h3 style="margin-top:20px">Dernières écritures</h3>${rec.length?`<div class="scroll"><table><tbody>${rec.map(e=>`<tr><td class="n" style="text-align:left">${fd(e.date)}</td><td>${esc(e.lib)}<span class="al">${esc(e.j)} · ${esc(e.ref)}</span></td><td class="n">${eur(e.lines.reduce((s,l)=>s+l[1],0))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune écriture sur cette période.</p>'}</div></div>`};
+const modMois=J=>({n:'Par mois',c:[{t:'Mois',w:16},{t:'Produits',f:'m',w:16},{t:'Charges',f:'m',w:16},{t:'Résultat',f:'m',w:16}],r:[...J.M.map((k,i)=>({v:[moT(k),J.p[i],J.c[i],J.r[i]]})),{b:1,v:['Total',...[J.p,J.c,J.r].map(v=>v.reduce((a,b)=>a+b,0))]}]});
+const caMois=(P,M)=>{const v=M.map(()=>0),ix=new Map(M.map((k,i)=>[k,i]));for(const e of S.entries)if(enP(P)(e)&&e.j!=='AN')for(const l of e.lines)if(/^7[03]/.test(l[0]))v[ix.get(e.date.slice(0,7))]+=l[2]-l[1];return v};
+function tresoPts(T,P){const fin=T.last||(S.entries.some(enP(P))?P.b:''),o=[];if(!fin)return o;let v=T.ouv,d=P.a,i=0;const pas=nj(P.a,fin)>800?7:1;while(d<=fin){if(T.J.has(d))v=T.J.get(d);if(i%pas===0||d===fin)o.push({t:fd(d),v,c:d.slice(8)==='01'||(pas>1&&+d.slice(8)<=7)?MOIS[+d.slice(5,7)-1]:''});d=addD(d,1);i++}return o}
+function casc(g,court){const G=k=>g[k]||0,L=[{l:'Chiffre d’affaires',v:G('ca'),t:1}],a=(l,v)=>v&&L.push({l,v}),pers=-G('ss'),ach=G('MT')-G('ca')-G('aa'),reste=G('RN')-G('ca')-ach+G('ce')-pers+G('dot');
+  a(court?'Achats':'Achats consommés et variation de stock',ach);a('Charges externes',-G('ce'));a('Personnel',pers);
+  if(court){a('Amortissements',-G('dot'));a('Impôts et autres',reste)}else{a('Subventions',G('se'));a('Impôts et taxes',-G('it'));a('Amortissements et provisions',G('rpt')-G('dot'));a('Autres produits et charges de gestion',G('agc')-G('acg')+G('qpp')-G('qpn'));a('Résultat financier',G('pfi')-G('chf'));a('Résultat exceptionnel',G('REXC'));a('Impôt et participation',-G('ib')-G('pa'))}
+  L.push({l:'Résultat net',v:G('RN'),t:1});return L}
+
+V.tresorerie=()=>{
+  const P=PR(),ou=PI.somme(ouvA(P.a),PI.TR),T=PI.tresorerie(S.entries,P.a,P.b,ou),sum=v=>v.reduce((a,b)=>a+b,0),K=T.M,tE=sum(T.E),tD=sum(T.D),bas=Math.min(T.ouv,...T.sf),bi=T.sf.indexOf(bas),ba=balA(P.b),ec=PI.somme(ba,PI.TR)-T.fin;
+  const Lg=(n,v,b)=>({b,v:[n,...v,sum(v)]}),mod={n:'Trésorerie',cl:'tt',c:[{t:'',w:42},...K.map(k=>({t:K.length>12?moT(k):MOIS[+k.slice(5)-1],f:'m',w:14})),{t:'Total',f:'m',w:15}],r:[]},r=mod.r,F=k=>T.FX.filter(f=>f[2]===k);
+  const Lz=f=>{const v=T.R.get(f[0]);return {v:[f[1],...v.map(x=>x||''),sum(v)]}};
+  r.push({b:1,v:['Trésorerie au début',...T.so,T.ouv]});r.push({h:'Encaissements'},...F('e').map(f=>Lz(f)),Lg('Total des encaissements',T.E,1),{h:'Décaissements'},...F('s').map(f=>Lz(f)),Lg('Total des décaissements',T.D,1),...F('r').map(f=>Lg(f[1],T.R.get(f[0]))),Lg('Variation du mois',T.net,1),{b:1,v:['Trésorerie à la fin',...T.sf,T.fin]});
+  const cp=[...ba].filter(x=>PI.TR.test(x[0])&&x[1]).sort((a,b)=>a[0]<b[0]?-1:1),D=P.b,h=addD(D,90),ech=S.loans.reduce((s,l)=>s+l.rows.reduce((x,q)=>x+(q.d>D&&q.d<=h?q.t:0),0),0),cli=PI.somme(ba,/^41(?!9)/),fou=-PI.somme(ba,/^40/),soc=-PI.somme(ba,/^4[23]/),tva=-PI.somme(ba,/^44/);
+  ui.xp=()=>({f:'tresorerie',d:P.b,p:1,t:'Tableau de trésorerie '+P.t,s:[mod,{n:'Comptes',c:[{t:'Compte',w:12},{t:'Intitulé',w:40},{t:'Solde',f:'m',w:16}],r:cp.map(([a,v])=>({v:[a,lab(a),v]}))}]});
+  return `<div class="head"><div><h2>Trésorerie au ${fd(P.b)} : ${eur(T.fin)}</h2><p>${T.fin===T.ouv?'Stable':(T.fin>T.ouv?'En hausse':'En baisse')+' de '+eur(Math.abs(T.fin-T.ouv))} depuis le ${fd(P.a)}. ${bas<0?`Solde négatif en ${moT(K[bi]||K[0])} : ${eur(bas)}.`:bi>=0?`Point le plus bas en fin de mois : ${eur(bas)}, ${moT(K[bi])}.`:''}</p></div></div>
+${perBar()}${Math.abs(ec)>0?`<div class="flash">Les à-nouveaux ne reprennent pas le solde de banque de l’exercice précédent : écart de ${eur(Math.abs(ec))}. Régénérez-les dans Bilan et résultat.</div>`:''}
+<div class="kpis k4"><div class="kpi"><span>Au début</span><b>${eur(T.ouv)}</b></div><div class="kpi"><span>Encaissements</span><b>${eur(tE)}</b></div><div class="kpi"><span>Décaissements</span><b>${eur(-tD)}</b></div><div class="kpi"><span>À la fin</span><b class="${T.fin<0?'bad':'ok'}">${eur(T.fin)}</b></div></div>
+<div class="cols" style="margin-top:0"><div class="panel"><h3>Entrées et sorties d’argent</h3>${leg([[PI.C.plus,'Encaissements'],[PI.C.moins,'Décaissements']])}${fig('es',PI.barres(catM(K),[{n:'Encaissements',c:PI.C.plus,v:T.E},{n:'Décaissements',c:PI.C.moins,v:T.D.map(v=>-v)}]),280,'Encaissements et décaissements par mois')}</div>
+<div class="panel"><h3>Solde jour après jour</h3><p class="note" style="margin:0 0 8px">Jusqu’à la dernière opération enregistrée.</p>${fig('sj',PI.courbe(tresoPts(T,P),'Trésorerie'),280,'Solde de trésorerie')}</div></div>
+<div class="panel" style="margin-top:20px"><h3>Tableau de trésorerie</h3>${tabH(mod)}<p class="note">Construit avec les mouvements réels des comptes de banque et de caisse, TVA comprise. Chaque ligne est classée d’après sa contrepartie.</p></div>
+<div class="cols"><div class="panel"><h3>Par compte au ${fd(D)}</h3>${tabH({c:[{t:'Compte',w:12},{t:'Intitulé',w:20},{t:'Solde',f:'m'}],r:cp.map(([a,v])=>({v:[a,lab(a),v]}))},'Aucun compte de trésorerie.')}</div>
+<div class="panel"><h3>À venir, d’après les comptes</h3>${tabH({c:[{t:'',w:36},{t:'Montant',f:'m'}],r:[['Clients à encaisser',cli],['Fournisseurs à payer',-fou],['Personnel et organismes sociaux',-soc],['TVA et impôts',-tva],['Échéances d’emprunt des 90 prochains jours',-ech]].filter(x=>x[1]).map(v=>({v})).concat({b:1,v:['Trésorerie après ces règlements',T.fin+cli-fou-soc-tva-ech]})})}<p class="note">Indication à partir de ce qui est déjà saisi : les ventes et charges futures n’y sont pas.</p></div></div>`};
+
+V.sig=()=>{
+  if(!CA)return '<p class="empty">Le module des comptes annuels n’a pas pu être chargé.</p>';
+  const P=PR(),Av=PRav(P),av=aFlux(Av)?resB(Av):null,{g}=resB(P),ca=g.ca||0,ca0=av?.g.ca||0;
+  const mod={n:'SIG',c:[{t:'Solde',w:58},{t:'Montant',f:'m',w:16},{t:'% du CA',f:'p',w:10},...(av?[{t:'Un an plus tôt',f:'m',w:16},{t:'% du CA',f:'p',w:10},{t:'Variation',f:'m',w:16}]:[])],r:[]};
+  for(const [k,l,t] of CA.SG){if(t==='h')continue;const v=g[k]||0,o=av?.g[k]||0;if(t==='n'&&!v&&!o)continue;if(/^(MC|MBP|PE|MT|REXC)$/.test(k)&&!v&&!o)continue;mod.r.push({b:t!=='n',v:[l,v,ca>0?v/ca:'',...(av?[o,ca0>0?o/ca0:'',v-o]:[])]})}
+  const J=PI.mois(P.a,P.b),eb=J.map(k=>resB({a:k+'-01'<P.a?P.a:k+'-01',b:finM(k+'-01')>P.b?P.b:finM(k+'-01')}).g),L=casc(g);
+  ui.xp=()=>({f:'sig',d:P.b,t:'Soldes intermédiaires de gestion '+P.t,s:[mod,{n:'Par mois',c:[{t:'Mois',w:16},{t:'Chiffre d’affaires',f:'m',w:18},{t:'Valeur ajoutée',f:'m',w:16},{t:'EBE',f:'m',w:16},{t:'Résultat net',f:'m',w:16}],r:J.map((k,i)=>({v:[moT(k),eb[i].ca,eb[i].VA,eb[i].EBE,eb[i].RN]}))}]});
+  const kp=(l,k,s)=>`<div class="kpi"><span>${l}</span><b class="${(g[k]||0)<0?'bad':''}">${eur(g[k])}</b><small>${evoT(g[k],av?.g[k])||(ca>0?((g[k]||0)/ca*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' % du chiffre d’affaires':'&nbsp;')}</small></div>`;
+  return `<div class="head"><div><h2>Soldes intermédiaires de gestion</h2><p>Comment le chiffre d’affaires devient un résultat. Comptes ${esc(P.t)}.</p></div></div>
+${perBar()}<div class="kpis k4">${kp('Marge totale','MT')}${kp('Valeur ajoutée','VA')}${kp('Excédent brut d’exploitation','EBE')}${kp('Résultat net','RN')}</div>
+<div class="panel"><h3>Du chiffre d’affaires au résultat</h3>${leg([[PI.C.solde,'Solde'],[PI.C.moins,'Ce qui diminue le résultat'],[PI.C.plus,'Ce qui l’augmente']])}${fig('cs',PI.cascade(L),L.length*46,'Du chiffre d’affaires au résultat')}</div>
+<div class="panel" style="margin-top:20px"><h3>Valeur ajoutée et excédent brut d’exploitation par mois</h3>${leg([[PI.C.solde,'Valeur ajoutée'],[PI.C.autre,'Excédent brut d’exploitation']])}${fig('ve',PI.barres(catM(J),[{n:'Valeur ajoutée',c:PI.C.solde,v:eb.map(x=>x.VA||0)},{n:'Excédent brut d’exploitation',c:PI.C.autre,v:eb.map(x=>x.EBE||0)}]),260,'Valeur ajoutée et EBE par mois')}</div>
+<div class="panel" style="margin-top:20px"><h3>Tableau des SIG</h3>${tabH(mod)}<p class="note">Même calcul que la plaquette des comptes annuels. Pour une période en cours d’exercice, passez d’abord le cut-off à cette date : sinon une charge annuelle payée d’avance pèse en entier.</p></div>`};
+
+V.financement=()=>{
+  const P=PR(),{g}=resB(P),rb=S.entries.some(e=>e.j==='RB'&&enP(P)(e)),R=PI.financement(S.entries,P.a,P.b,rb?null:g),c=R.caf,eq=PI.equilibre(balA(P.b)),ou=PI.equilibre(ouvA(P.a)),v2=(a,b)=>[{t:a,w:52},{t:b||'Montant',f:'m',w:16}];
+  if(rb){c.B=[]}
+  const mc=(n,A)=>({n,c:v2(''),r:[...A.map(v=>({v})),{b:1,v:['Capacité d’autofinancement',c.v]}]}),mR={n:'Ressources',c:v2('Ressources'),r:[...R.R.map(v=>({v})),{b:1,v:['Total des ressources',R.tR]}]},mE={n:'Emplois',c:v2('Emplois'),r:[...R.E.map(v=>({v})),{b:1,v:['Total des emplois',R.tE]}]};
+  const mV={n:'Variation du fonds de roulement',c:v2(''),r:[{b:1,v:['Variation du fonds de roulement (ressources moins emplois)',R.FR]},...R.det.map(([l,v])=>({v:[l,v]})),{b:1,v:['Besoin en fonds de roulement d’exploitation',R.dE]},{v:['Besoin en fonds de roulement hors exploitation',R.dH]},{b:1,v:['Variation de la trésorerie',R.dT]}]};
+  const pos=(re,L)=>L.filter(x=>re.test(x[0])).reduce((s,x)=>s+x[1],0),W=[{l:'Trésorerie au début',v:eq.T-R.dT,t:1}],a=(l,v)=>v&&W.push({l,v});a('Autofinancement (CAF)',c.v);a('Cessions d’immobilisations',pos(/^(Cess|Remb)/,R.R));a('Apports et subventions',pos(/^(App|Sub)/,R.R));a('Nouveaux emprunts',pos(/^Nouv/,R.R));a('Investissements',-pos(/^Acq/,R.E));a('Remboursements d’emprunts',-pos(/^Remb/,R.E));a('Dividendes et prélèvements',-pos(/^(Div|Réd)/,R.E));a('Autres',pos(/^Autres/,R.R)-pos(/^Autres/,R.E));a('Besoin en fonds de roulement',-(R.dE+R.dH));W.push({l:'Trésorerie à la fin',v:eq.T,t:1});
+  const de=-PI.somme(balA(P.b),/^1(6(?!88|9)|7)/);
+  ui.xp=()=>({f:'caf-financement',d:P.b,t:'CAF et tableau de financement '+P.t,s:[mc('CAF depuis le résultat',c.A),...(c.B.length?[mc('CAF depuis l’EBE',c.B)]:[]),mR,mE,mV]});
+  return `<div class="head"><div><h2>Capacité d’autofinancement : ${eur(c.v)}</h2><p>L’argent que l’activité a dégagé et ce qu’il a financé. Comptes ${esc(P.t)}.</p></div></div>
+${perBar()}${rb?'<div class="flash">Cette période contient une balance reprise : seuls les mouvements saisis ensuite sont analysés, car une balance ne donne pas le détail des flux.</div>':''}
+<div class="kpis k4"><div class="kpi"><span>CAF</span><b class="${c.v<0?'bad':'ok'}">${eur(c.v)}</b><small>${g.ca>0?(c.v/g.ca*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' % du chiffre d’affaires':'&nbsp;'}</small></div><div class="kpi"><span>Fonds de roulement</span><b>${eur(eq.FR)}</b><small>Au ${fd(P.b)}</small></div><div class="kpi"><span>Besoin en fonds de roulement</span><b>${eur(eq.BFR)}</b><small>${eq.BFR<0?'L’activité avance l’argent':'À financer'}</small></div><div class="kpi"><span>Emprunts restants</span><b>${eur(de)}</b><small>${de>0&&c.v>0&&nj(P.a,P.b)>330?'Soit '+(de/c.v*nj(P.a,P.b)/365).toLocaleString('fr-FR',{maximumFractionDigits:1})+(de/c.v*nj(P.a,P.b)/365<2?' an':' ans')+' de CAF':'&nbsp;'}</small></div></div>
+<div class="panel"><h3>De la trésorerie du début à celle de la fin</h3>${leg([[PI.C.solde,'Trésorerie'],[PI.C.plus,'Ce qui rapporte'],[PI.C.moins,'Ce qui coûte']])}${fig('fi',PI.cascade(W),W.length*46,'De la trésorerie du début à celle de la fin')}</div>
+<div class="cols"><div class="panel"><h3>CAF calculée depuis le résultat</h3>${tabH(mc('',c.A))}</div><div class="panel"><h3>CAF calculée depuis l’EBE</h3>${c.B.length?tabH(mc('',c.B)):'<p class="empty">Indisponible sur une période reprise.</p>'}</div></div>
+<h2 style="font-size:26px;margin:32px 0 0">Tableau de financement</h2>
+<div class="cols"><div class="panel"><h3>Emplois : où l’argent est allé</h3>${tabH(mE)}</div><div class="panel"><h3>Ressources : d’où il est venu</h3>${tabH(mR)}</div></div>
+<div class="panel" style="margin-top:20px"><h3>Utilisation de la variation du fonds de roulement</h3>${tabH(mV)}<p class="note">Pour les stocks, les clients et les dettes, un montant positif immobilise de l’argent, un montant négatif en libère. Passez les amortissements et le cut-off à la date de fin pour des chiffres complets.</p></div>`};
+
+/* ---------- Grand livre général et balance ---------- */
+const glF=()=>ui.glf||(ui.glf={a:'',b:'',j:'',q:''});
+const dansCpt=(x,a,b)=>(!a||x.slice(0,a.length)>=a)&&(!b||x.slice(0,b.length)<=b);
+function glData(){
+  const P=PR(),F=glF(),f=S.fy.filter(f=>f.s<=P.a).pop()||S.fy[0],G=new Map(),get=a=>{let x=G.get(a);if(!x)G.set(a,x={o:0,d:0,c:0,L:[]});return x},ok=a=>dansCpt(a,F.a,F.b);
+  const an=S.entries.some(e=>e.j==='AN'&&e.date===f.s),plein=P.a===f.s;/* ouverture : cumul de l'exercice avant la période, plus les reports si les à-nouveaux n'existent pas */
+  if(!an&&f.s>S.fy[0].s){const B=balA(addD(f.s,-1));let r=0;for(const [a,v] of B)if(/^[67]/.test(a))r+=v;else if(v&&ok(a))get(a).o+=v;const ra=r>0?'129':'120';if(r&&ok(ra))get(ra).o+=r}
+  if(!plein)for(const e of S.entries)if(e.date>=f.s&&e.date<P.a)for(const l of e.lines)if(ok(l[0]))get(l[0]).o+=l[1]-l[2];
+  const q=F.q.trim().toLowerCase();let prev=S.entries.some(e=>e.date<P.a&&e.date>=f.s)||(!an&&f.s>S.fy[0].s),saut=false;
+  for(const e of S.entries){if(e.date<P.a||e.date>P.b)continue;if(e.j==='AN'&&e.date>P.a&&prev){saut=true;continue}prev=true;if(F.j&&e.j!==F.j)continue;for(const [a,d,c] of e.lines){if(!ok(a))continue;if(q&&!(e.lib+' '+e.ref+' '+a+' '+lab(a)+' '+inp(d)+' '+inp(c)).toLowerCase().includes(q))continue;const x=get(a);x.d+=d;x.c+=c;x.L.push([e,d,c])}}
+  const part=!!(F.j||q);if(part)for(const [a,x] of G){x.o=0;if(!x.L.length)G.delete(a)}for(const [a,x] of G)if(!x.o&&!x.L.length)G.delete(a);
+  return {P,F,A:[...G].sort((x,y)=>x[0]<y[0]?-1:1),saut,part}}
+const DC=v=>v?NF.format(Math.abs(v)/100)+(v>0?' D':' C'):'0,00';
+const glBar=()=>{const F=glF(),R=[['Tous',"",""],['Clients','41','41'],['Fournisseurs','40','40'],['Banque et caisse','5','5'],['Charges','6','6'],['Produits','7','7']];
+  return perBar()+`<div class="pbar"><div><label for="gl-a">Du compte</label><input id="gl-a" list="acs" value="${esc(F.a)}" placeholder="101" style="width:8em"></div><div><label for="gl-b">Au compte</label><input id="gl-b" list="acs" value="${esc(F.b)}" placeholder="708" style="width:8em"></div><div><label for="gl-j">Journal</label><select id="gl-j"><option value="">Tous</option>${jOpts(F.j)}</select></div><div style="flex:1 1 12em"><label for="gl-q">Rechercher</label><input id="gl-q" type="search" value="${esc(F.q)}" placeholder="Libellé, pièce ou montant"></div><div class="acts" role="group" aria-label="Choix rapide des comptes">${R.map(([t,a,b])=>`<button type="button" class="sm${F.a===a&&F.b===b?' pri':''}" data-act="glR" data-a="${a}" data-b="${b}" aria-pressed="${F.a===a&&F.b===b}">${t}</button>`).join('')}</div></div>`};
+const cptTx=F=>F.a&&F.a===F.b?', comptes '+F.a:F.a||F.b?', comptes '+(F.a||'premier')+' à '+(F.b||'dernier'):'';
+function modGL(X,plat){const r=[];let D=0,C=0,O=0;const cols=[...(plat?[{t:'Compte',w:12},{t:'Intitulé',w:32}]:[]),{t:'Date',f:'d',w:12},{t:'Journal',w:9},{t:'Pièce',w:16},{t:'Libellé',w:44},{t:'Débit',f:'m',w:14},{t:'Crédit',f:'m',w:14},{t:'Solde',f:'m',w:16}];
+  for(const [a,x] of X.A){let s=x.o;const p=plat?[a,lab(a)]:[],z=v=>plat?v:DC(v);D+=x.d;C+=x.c;O+=x.o;if(!plat)r.push({h:a+' · '+lab(a),a});if(x.o)r.push({v:[...p,X.P.a,'','','Solde au début de la période','','',z(s)]});for(const [e,d,c] of x.L){s+=d-c;r.push({v:[...p,e.date,e.j,e.ref,e.lib,d||'',c||'',z(s)]})}r.push({b:1,v:[...p,'','','','Total du compte '+a,x.d,x.c,z(s)]})}
+  if(X.A.length)r.push({b:1,v:[...(plat?['','']:[]),'','','','Total général',D,C,plat?O+D-C:DC(O+D-C)]});return {n:'Grand livre',c:cols,r,filtre:plat}}
+function modBal(X){const ov=X.A.some(x=>x[1].o),T=[0,0,0,0,0],r=[];let cl='';for(const [a,x] of X.A){const s=x.o+x.d-x.c;if(a[0]!==cl){cl=a[0];r.push({h:CLS[cl]||'Classe '+cl})}const v=[x.o,x.d,x.c,s>0?s:0,s<0?-s:0];v.forEach((y,i)=>T[i]+=y);r.push({v:[a,lab(a),...(ov?[x.o?DC(x.o):'']:[]),...v.slice(1).map(y=>y||'')]})}
+  if(X.A.length)r.push({b:1,v:['','Totaux',...(ov?[DC(T[0])]:[]),...T.slice(1)]});return {T,ov,m:{n:'Balance',c:[{t:'Compte',w:12},{t:'Intitulé',w:42},...(ov?[{t:'Solde au début',f:'m',w:16}]:[]),{t:'Total débit',f:'m',w:16},{t:'Total crédit',f:'m',w:16},{t:'Solde débiteur',f:'m',w:16},{t:'Solde créditeur',f:'m',w:16}],r}}}
+const glNote=X=>(X.saut?'<p class="note">La période couvre plusieurs exercices : les à-nouveaux intermédiaires ne sont pas répétés, les soldes se cumulent.</p>':'')+(X.part?'<p class="note">Un journal ou une recherche est actif : seuls les mouvements trouvés sont totalisés, sans solde de départ.</p>':'');
+const xpGL=X=>()=>{const b=modBal(X).m,tx=X.P.t+cptTx(X.F);return {f:location.hash==='#balance'?'balance':'grand-livre',d:X.P.b,p:1,t:(location.hash==='#balance'?'Balance ':'Grand livre ')+tx,s:location.hash==='#balance'?[b]:[modGL(X,1),b],i:location.hash==='#balance'?null:()=>[modGL(X)]}};
+V['grand-livre']=()=>{
+  const X=glData(),un=X.A.length===1?X.A[0]:null,n=X.A.reduce((s,x)=>s+x[1].L.length,0),M=modGL(X),lim=ui.glAll?1e9:1500,cut=M.r.length>lim;ui.xp=xpGL(X);
+  const s=un?un[1].o+un[1].d-un[1].c:0;
+  return `<div class="head"><div><h2>${un?`${esc(un[0])} · ${esc(lab(un[0]))}`:'Grand livre général'}</h2><p>${un?`Solde ${s>=0?'débiteur':'créditeur'} de ${eur(Math.abs(s))}, ${n} mouvement${n>1?'s':''} ${esc(X.P.t)}.`:`${X.A.length} comptes et ${n} mouvement${n>1?'s':''} ${esc(X.P.t)}${esc(cptTx(X.F))}.`}</p></div></div>
+${glBar()}${glNote(X)}${X.A.length>1?`<div style="margin-bottom:12px;max-width:26em"><label for="gl">Aller au compte</label><select id="gl"><option value="">Choisir…</option>${X.A.map(([a])=>`<option value="${esc(a)}">${esc(a)} · ${esc(lab(a))}</option>`).join('')}</select></div>`:''}
+${tabH({...M,r:cut?M.r.slice(0,lim):M.r}).replace(/<tr class="cls"><td colspan="7">(\d+) /g,'<tr class="cls" id="gc$1"><td colspan="7">$1 ')}${cut?`<p class="note">Les ${lim} premières lignes sur ${M.r.length} sont affichées. L’export contient tout. <button type="button" class="sm" data-act="glAll">Tout afficher</button></p>`:''}`};
 V.balance=()=>{
-  const m=totals(inY),acs=[...m.keys()].sort();let cl='',T=[0,0,0,0],h='';
-  for(const a of acs){const v=m.get(a),s=v.d-v.c;
-    if(a[0]!==cl){cl=a[0];h+=`<tr class="cls"><td colspan="6">${esc(CLS[cl]||'Classe '+cl)}</td></tr>`}
-    T[0]+=v.d;T[1]+=v.c;if(s>0)T[2]+=s;else T[3]-=s;
-    h+=`<tr><td class="acc">${esc(a)}</td><td>${esc(lab(a))}</td><td class="n">${num(v.d)}</td><td class="n">${num(v.c)}</td><td class="n">${s>0?num(s):''}</td><td class="n">${s<0?num(-s):''}</td></tr>`}
-  const ok=T[0]===T[1];
-  return `<div class="head"><div><h2>Balance ${esc(YL())} ${ok?'équilibrée':'déséquilibrée'}</h2><p class="${ok?'':'bad'}">${ok?`Débits et crédits égaux : ${eur(T[0])} sur ${acs.length} comptes.`:`Écart de ${eur(Math.abs(T[0]-T[1]))} entre débits et crédits.`}</p></div></div>
-<div class="scroll"><table><thead><tr><th>Compte</th><th>Intitulé</th><th class="n">Total débit</th><th class="n">Total crédit</th><th class="n">Solde débiteur</th><th class="n">Solde créditeur</th></tr></thead><tbody>${h||'<tr><td colspan="6" class="empty">Aucun mouvement.</td></tr>'}</tbody><tfoot><tr class="tot"><td colspan="2">Totaux</td>${T.map(x=>`<td class="n">${num(x)||'0,00'}</td>`).join('')}</tr></tfoot></table></div>`;
-};
+  const X=glData(),{T,m}=modBal(X),ent=!X.F.a&&!X.F.b&&!X.part,ok=T[3]===T[4]&&T[1]===T[2];ui.xp=xpGL(X);
+  return `<div class="head"><div><h2>Balance${ent?(ok?' équilibrée':' déséquilibrée'):''}</h2><p class="${ent&&!ok?'bad':''}">${ent?(ok?`Débits et crédits égaux : ${eur(T[1])} sur ${X.A.length} comptes ${esc(X.P.t)}.`:`Écart de ${eur(Math.abs(T[1]-T[2])||Math.abs(T[3]-T[4]))} entre débits et crédits.`):`${X.A.length} comptes ${esc(X.P.t)}${esc(cptTx(X.F))}.`}</p></div></div>
+${glBar()}${glNote(X)}${tabH(m).replace(/<td>(\d{3,8})<\/td>/g,'<td><button type="button" class="lk" data-act="glGo" data-a="$1" aria-label="Voir le grand livre du compte $1">$1</button></td>')}`};
 
 function repPanel(){
   const k=repCand();if(!k.L.length)return '';
@@ -1115,7 +1214,7 @@ function blankState(name,s,e,base){
   const o={company:name,siren:'',year:e,fy:[{s,e,closed:false}],accounts:base?base.accounts.map(a=>a.slice()):PCG.map(a=>a.slice()),journals:base?{...base.journals}:{...JDEF},entries:[],assets:[],seq:0,aseq:0,lock:'',rules:base?base.rules:RULES,sample:false,trash:null};
   return migrate(o);
 }
-function uiReset(){Object.assign(ui,{draft:null,edit:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null,del:null,val:null,openA:null,ces:null,affD:null,clr:false,gl:'512',fq:'',fj:'',fm:'',tok:false,inv:null,pjv:null,invMsg:''})}
+function uiReset(){Object.assign(ui,{draft:null,edit:null,fec:null,rel:null,bal:null,fyEdit:null,fyClose:null,del:null,val:null,openA:null,ces:null,affD:null,clr:false,glf:null,pr:null,fq:'',fj:'',fm:'',tok:false,inv:null,pjv:null,invMsg:''})}
 async function dosOpen(id,msg){
   if(id===DOS.cur||!DOS.list.some(d=>d.id===id))return;
   clearTimeout(pub);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -1491,6 +1590,9 @@ const ACT={
   empDelOk(b){S.loans=S.loans.filter(l=>l.id!==+b.dataset.id);ui.del=null;commit('Emprunt supprimé. Les écritures déjà passées restent au journal.')},
   empPass(b){const l=S.loans.find(l=>l.id===+b.dataset.id);if(!l)return;const D=CD(),L=empDus(l,D);for(const x of L)S.entries.push({id:++S.seq,date:x.d,pd:x.d,j:'BQ',ref:'ECH-'+l.id+'-'+(l.rows.indexOf(x)+1),lib:('Échéance '+l.lib).slice(0,80),lines:[...empL(l,x),[l.bk,0,x.t]],src:'ech',ech:empK(l,x)});commit(L.length+' échéance'+(L.length>1?'s':'')+' passée'+(L.length>1?'s':'')+' en brouillard, journal BQ.')},
   empCsv(b){const l=S.loans.find(l=>l.id===+b.dataset.id);if(!l)return;const n=v=>(v/100).toFixed(2).replace('.',',');dlFile('echeancier-'+l.id+'.csv','\ufeff'+['N°;Échéance;Montant;Capital;Intérêts;Assurance;Capital restant dû',...l.rows.map((x,i)=>[i+1,fd(x.d),n(x.t),n(x.k),n(x.i),n(x.a),n(x.r)].join(';'))].join('\r\n'),'text/csv;charset=utf-8')},
+  xpX(){xpDo('x')},xpP(){xpDo('p',1)},glAll(){ui.glAll=true;render()},
+  glR(b){const F=glF();F.a=b.dataset.a;F.b=b.dataset.b;render()},
+  glGo(b){const F=glF();F.a=F.b=b.dataset.a;F.q=F.j='';go('grand-livre')},
   menuMin(){MN=!MN;try{localStorage.setItem('compta-menu-min',MN?'1':'0')}catch(e){}$('.app').classList.toggle('mini',MN);$(MN?'.mbar button':'.side .min').focus();dispatchEvent(new Event('resize'))},
   menu(b){if(matchMedia('(min-width:901px)').matches)return ACT.menuMin();const o=$('.app').classList.toggle('open');b.setAttribute('aria-expanded',o);b.textContent=o?'Fermer':'Menu';document.body.style.overflow=o?'hidden':''},
   menuGrp(b){const g=b.dataset.g,o=!MO.includes(g);MO=o?[...MO,g]:MO.filter(x=>x!==g);moKeep();b.setAttribute('aria-expanded',o);$('#'+b.getAttribute('aria-controls')).hidden=!o},
@@ -1593,7 +1695,10 @@ root.addEventListener('input',e=>{const t=e.target;
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
 root.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='fj'||t.id==='fm'){ui[t.id]=t.value;$('#jb').innerHTML=jRows()}
-  else if(t.id==='gl'){ui.gl=t.value;render()}
+  else if(t.id==='pr-k'){if(t.value==='x'){const P=PR();ui.pr={k:'x',a:P.a,b:P.b}}else ui.pr={k:t.value};render();$('#pr-k')?.focus()}
+  else if(t.id==='pr-a'||t.id==='pr-b'){let a=$('#pr-a').value,b=$('#pr-b').value;if(okDate(a)&&okDate(b)){if(a>b){if(t.id==='pr-a')b=finM(a);else a=b.slice(0,8)+'01'}ui.pr={k:'x',a,b};const i=t.id;render();$('#'+i)?.focus()}}
+  else if(t.id==='gl-a'||t.id==='gl-b'||t.id==='gl-j'||t.id==='gl-q'){const F=glF(),v=t.value.trim();F[t.id.slice(3)]=t.id==='gl-a'||t.id==='gl-b'?v.replace(/\D.*$/,''):v;const i=t.id;render();$('#'+i)?.focus()}
+  else if(t.id==='gl'){const e=t.value&&document.getElementById('gc'+t.value);if(e)e.scrollIntoView({block:'center'});else if(t.value){glF().a=glF().b=t.value;render()}}
   else if(t.id==='aff-d'){ui.affD=t.value;render()}
   else if(t.id==='invf'&&t.files.length){const f=[...t.files];t.value='';invFiles(f)}
   else if(t.id==='pjf'&&t.files[0]){const f=t.files[0];t.value='';try{const r=await pjStore(f);const d=ui.draft||(ui.draft=blank());d.pj=[...(d.pj||[]),pjMeta(r)];render()}catch(er){$('#err').textContent='Justificatif non joint : '+(er.message||er)+'.'}}
