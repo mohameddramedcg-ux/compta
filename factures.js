@@ -55,7 +55,12 @@ async function renderPage(page,scale){const v=page.getViewport({scale}),c=docume
 /* Facture électronique (Factur-X) : données exactes jointes au PDF */
 async function xmlJoint(pdf){try{const a=await pdf.getAttachments();for(const k in a||{})if(/(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(a[k].filename||k))return new TextDecoder().decode(a[k].content)}catch(e){}return ''}
 /* Texte d'un justificatif : texte du PDF, sinon reconnaissance de texte (scan, photo) */
+const estXml=rec=>/xml/.test(rec.type||'')||/\.xml$/i.test(rec.name||'');
 async function readText(rec,onp){
+  if(estXml(rec)){/* facture électronique seule, au format UBL ou CII */
+    const xml=new TextDecoder().decode(rec.buf).replace(/^\ufeff/,'');if(!window.Robot||!window.Robot.lireXml(xml))throw new Error('ce fichier XML n’est pas une facture UBL ou CII');
+    const d=new DOMParser().parseFromString(xml,'application/xml'),L=[...d.getElementsByTagNameNS('*','*')].filter(e=>!e.children.length&&/^(Name|RegistrationName|Description|Note|Content)$/.test(e.localName)&&e.textContent.trim()).map(e=>e.textContent.trim().slice(0,200));
+    return {lines:[...new Set(L)].slice(0,80),xml,how:'xml',pages:1}}
   if(rec.type==='application/pdf'){
     onp&&onp('Lecture du PDF…');const pdf=await pdfDoc(rec.buf),xml=await xmlJoint(pdf),n=Math.min(pdf.numPages,4);let lines=[];
     for(let p=1;p<=n;p++)lines=lines.concat(await pageLines(await pdf.getPage(p)));
@@ -173,6 +178,9 @@ async function preview(rec,box,maxPages=6,scale=1.6){
   box.innerHTML='';
   if(rec.type==='application/pdf'){const pdf=await pdfDoc(rec.buf);for(let p=1;p<=Math.min(pdf.numPages,maxPages);p++){const c=await renderPage(await pdf.getPage(p),scale);c.style.cssText='width:100%;height:auto;display:block;margin:0 0 10px;background:#fff;border-radius:4px';box.appendChild(c)}
     if(pdf.numPages>maxPages){const p=document.createElement('p');p.className='note';p.textContent=(pdf.numPages-maxPages)+' page(s) suivante(s) : ouvrez le fichier pour les voir.';box.appendChild(p)}return}
+  if(estXml(rec)&&window.Robot){const x=window.Robot.lireXml(new TextDecoder().decode(rec.buf).replace(/^\ufeff/,''));if(x){const e=v=>v==null?'':(v/100).toLocaleString('fr-FR',{style:'currency',currency:/^[A-Z]{3}$/.test(x.dev)?x.dev:'EUR'}),D=d=>d?d.split('-').reverse().join('/'):'',s=document.createElement('div');s.className='fxml';
+    const add=(t,a,b)=>{const r=document.createElement(t);for(const v of [a,b]){const c=document.createElement('td');c.textContent=v;r.appendChild(c)}r.lastChild.className='n';tb.appendChild(r)},h=document.createElement('p'),b=document.createElement('table'),tb=document.createElement('tbody');h.style.whiteSpace='pre-line';h.textContent=(x.code==='381'?'Avoir ':'Facture ')+x.num+' du '+D(x.date)+(x.due?', échéance '+D(x.due):'')+'\nÉmetteur : '+x.v.name+(x.v.siren?' ('+x.v.siren+')':'')+'\nClient : '+x.a.name;
+    for(const i of x.items)add('tr',i.d,e(i.v));add('tr','Total HT',e(x.ht));for(const t of x.taxes)add('tr','TVA '+String(t.r).replace('.',',')+' %',e(t.tva));add('tr','Total TTC',e(x.ttc));b.appendChild(tb);s.append(h,b);box.appendChild(s);return}}
   if(/^image\//.test(rec.type)){const u=URL.createObjectURL(new Blob([rec.buf],{type:rec.type})),i=new Image();i.src=u;i.alt=rec.name;i.style.cssText='max-width:100%;height:auto;display:block;border-radius:4px';box.appendChild(i);return}
   box.innerHTML='<p class="note">Aperçu indisponible pour ce type de fichier.</p>';
 }

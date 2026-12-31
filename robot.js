@@ -55,11 +55,22 @@ const FOOT=/siret|siren|\brcs\b|r\.c\.s|capital (social )?de|\biban\b|\bbic\b|\b
 const TOT=/total|sous-total|net a payer|reste a payer|a payer|\bacompte\b|montant (ht|tva|ttc)|base ht|dont tva|\btva\b.*%|^\s*(ht|tva|t\.v\.a\.?|ttc|prix (ht|ttc))\b|\bcb\b|carte bancaire|especes|rendu|echeance|solde/;
 
 /* ---------- Factur-X : données exactes jointes au PDF par les factures électroniques ---------- */
+/* Format UBL : mêmes informations que le format CII, avec d'autres noms de balises */
+function lireUbl(R,{all,one,t,c}){
+  const kid=(e,n)=>e&&[...e.children].find(x=>x.localName===n),kt=(e,...p)=>{for(const n of p)e=kid(e,n);return e?e.textContent.trim():''},iso=s=>/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):'',sum=kid(R,'LegalMonetaryTotal');if(!sum)return null;
+  const party=n=>{const p=one(R,n,'Party');if(!p)return {name:'',siren:'',tva:''};const le=kid(p,'PartyLegalEntity'),org=kt(le,'CompanyID').replace(/\D/g,''),tva=all(p,'PartyTaxScheme').map(x=>kt(x,'CompanyID').replace(/\s/g,'').toUpperCase()).find(x=>/^[A-Z]{2}/.test(x))||'';
+    return {name:kt(le,'RegistrationName')||kt(p,'PartyName','Name'),siren:/^\d{9}(\d{5})?$/.test(org)?org.slice(0,9):/^FR..\d{9}$/.test(tva)?tva.slice(4):'',tva,pays:kt(p,'PostalAddress','Country','IdentificationCode')}};
+  const dev=kt(R,'DocumentCurrencyCode'),TT=[...R.children].filter(x=>x.localName==='TaxTotal'),tt=TT.find(x=>(kid(x,'TaxAmount')?.getAttribute('currencyID')||dev)===dev)||TT[0];
+  const taxes=tt?[...tt.children].filter(x=>x.localName==='TaxSubtotal').map(x=>({cat:kt(x,'TaxCategory','ID'),base:c(kt(x,'TaxableAmount')),tva:c(kt(x,'TaxAmount')),r:parseFloat(kt(x,'TaxCategory','Percent'))||0})):[];
+  const items=[...R.children].filter(x=>/^(Invoice|CreditNote)Line$/.test(x.localName)).map(x=>{const q=parseFloat(kt(x,'InvoicedQuantity')||kt(x,'CreditedQuantity'))||1,v=c(kt(x,'LineExtensionAmount'));return {d:kt(x,'Item','Name'),v,u:v==null?null:Math.round(v/Math.abs(q))}}).filter(x=>x.d&&x.v!=null);
+  const ht=c(kt(sum,'TaxExclusiveAmount')),ttc=c(kt(sum,'TaxInclusiveAmount'));let tva=tt?c(kt(tt,'TaxAmount')):null;if(tva==null&&ht!=null&&ttc!=null)tva=ttc-ht;
+  return {num:kt(R,'ID'),code:R.localName==='CreditNote'?'381':kt(R,'InvoiceTypeCode'),date:iso(kt(R,'IssueDate')),due:iso(kt(R,'DueDate')||t(R,'PaymentMeans','PaymentDueDate')),dev,v:party('AccountingSupplierParty'),a:party('AccountingCustomerParty'),ht,tva,ttc,taxes,items}}
 function lireXml(txt){
   const d=new DOMParser().parseFromString(txt,'application/xml');if(d.querySelector('parsererror'))return null;
   const all=(n,...p)=>{let L=[n];for(const x of p)L=L.flatMap(e=>[...e.getElementsByTagNameNS('*',x)]);return L},one=(n,...p)=>all(n,...p)[0],t=(n,...p)=>{const e=n&&one(n,...p);return e?e.textContent.trim():''};
   const c=s=>/^-?\d+(\.\d+)?$/.test(s)?Math.round(parseFloat(s)*100):null,dt=s=>/^\d{8}$/.test(s)?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):'';
-  if(!/CrossIndustryInvoice$/.test(d.documentElement.localName))return null;
+  const ra=d.documentElement.localName;if(ra==='Invoice'||ra==='CreditNote')return lireUbl(d.documentElement,{all,one,t,c});
+  if(!/CrossIndustryInvoice$/.test(ra))return null;
   const doc=one(d,'ExchangedDocument'),set=one(d,'ApplicableHeaderTradeSettlement'),sum=set&&one(set,'SpecifiedTradeSettlementHeaderMonetarySummation');if(!doc||!sum)return null;
   const party=n=>{const p=one(d,n);if(!p)return {name:'',siren:'',tva:''};const kid=[...p.children].find(x=>x.localName==='Name'),org=t(p,'SpecifiedLegalOrganization','ID').replace(/\D/g,''),va=all(p,'SpecifiedTaxRegistration','ID').find(e=>e.getAttribute('schemeID')==='VA');const tva=va?va.textContent.replace(/\s/g,'').toUpperCase():'';
     return {name:kid?kid.textContent.trim():'',siren:/^\d{9}(\d{5})?$/.test(org)?org.slice(0,9):/^FR..\d{9}$/.test(tva)?tva.slice(4):'',tva,pays:t(p,'PostalTradeAddress','CountryID')}};
@@ -158,7 +169,7 @@ function analyser(t,ctx){
   if(!x&&(!f.num||avoir)){for(const l of brut.slice(0,40)){const m=(avoir?/\b(?:avoir|note de credit|credit note)\b[^\d]{0,20}?\s(?:n[°o]\.?\s*:?\s*)?([a-z0-9][a-z0-9\-\/_.]{3,24})/:/\b(?:avoir|invoice|facture|quittance|note d'honoraires|echeance)\b.{0,25}?(?:n[°o]\.?|numero|number|:|#)\s*:?\s*([a-z0-9][a-z0-9\-\/_.]{3,24})/).exec(norm(l));if(m&&/\d{2}/.test(m[1])&&!dates(m[1]).length){f.num=m[1].replace(/[.\-\/]+$/,'').toUpperCase();f.notes=f.notes.filter(n=>!/Numéro/.test(n));break}}}
   /* Montants */
   let arts=[];
-  if(x){Object.assign(f,{num:x.num||f.num,date:x.date||f.date,due:x.due||f.due,ht:Math.abs(x.ht??0),tva:Math.abs(x.tva??0),ttc:Math.abs(x.ttc??0),notes:[]});const o=f.type==='vente'?x.a:x.v;f.name=f.match?f.match.n:o.name||f.name;f.siren=o.siren||'';f.tvaNum=o.tva||'';arts=x.items;const s=x.items.reduce((s,i)=>s+i.v,0);if(Math.abs(Math.abs(s)-f.ht)>2)arts=Object.assign([...arts],{faux:true});f.rate=x.taxes.filter(z=>z.tva).length>1?'':f.rate;why.push('Montants repris des données électroniques Factur-X jointes au PDF');f.how='xml';
+  if(x){Object.assign(f,{num:x.num||f.num,date:x.date||f.date,due:x.due||f.due,ht:Math.abs(x.ht??0),tva:Math.abs(x.tva??0),ttc:Math.abs(x.ttc??0),notes:[]});const o=f.type==='vente'?x.a:x.v;f.name=f.match?f.match.n:o.name||f.name;f.siren=o.siren||'';f.tvaNum=o.tva||'';arts=x.items;const s=x.items.reduce((s,i)=>s+i.v,0);if(Math.abs(Math.abs(s)-f.ht)>2)arts=Object.assign([...arts],{faux:true});f.rate=x.taxes.filter(z=>z.tva).length>1?'':f.rate;why.push('Montants repris des données électroniques de la facture');f.how='xml';
     const tx=x.taxes.filter(z=>z.tva);f.rate=tx.length===1?String(tx[0].r):tx.length?'':'0';if(x.dev&&x.dev!=='EUR')alerte.push('Facture en '+x.dev+' : convertissez les montants en euros')}
   else{
     const gros=()=>{const c=new Map();lines.forEach((l,i)=>{if(/total/.test(N[i]))for(const v of amounts(l))c.set(v,(c.get(v)||0)+1)});return [...c].filter(([v,n])=>v>f.ttc&&n>=2).sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0]?.[0]};
