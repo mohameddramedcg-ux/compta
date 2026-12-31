@@ -14,6 +14,11 @@ Logiciel de comptabilité en partie double, en une seule page web (HTML, CSS et 
 - **Immobilisations** : registre, plans d'amortissement linéaires (prorata temporis, année de 360 jours) ou dégressifs (coefficients 1,25 / 1,75 / 2,25), passation des dotations à la date choisie (fin de mois, de trimestre ou d'exercice ; seul le complément est passé ensuite), cession ou mise au rebut
 - **Pilotage** (`pilotage.js`) sur la période choisie : tableau de bord, trésorerie mois par mois d'après les mouvements de banque, soldes intermédiaires de gestion, capacité d'autofinancement (depuis le résultat et depuis l'EBE), tableau de financement, comparaison avec un an plus tôt, graphiques
 - **Grand livre général et balance** filtrés par dates, comptes, journal ou texte ; export Excel (.xlsx) et impression ou PDF
+- **Clients et fournisseurs** (`tiers.js`) : lettrage automatique (numéro de facture, tiers et montant, règlements groupés ou en plusieurs fois), retards, délais réels, écarts de règlement ; codes repris dans le FEC
+- **Déclaration de TVA** (`controles.js`) : cases de la CA3, sur les débits ou à l'encaissement, détail des écritures, écriture de liquidation
+- **Réviseur automatique** : doublons, soldes anormaux, TVA, numérotation des ventes, échéances manquantes, rapprochement bancaire
+- **Écritures répétitives**, **pièces à demander** (mail préparé, pièces reçues rattachées au paiement), **vue de tous les dossiers**
+- **Prévision de trésorerie** avec simulateur, **clôture guidée** avec stock final et impôt sur les sociétés, **rapport mensuel** en deux pages pour le client (`gestion.js`)
 - **Cut-off et arrêtés** : période concernée sur chaque facture (lue par le robot quand elle est imprimée), charges et produits constatés d'avance (486, 487), factures non parvenues et à établir (4081, 4181, avec TVA), charges à payer, intérêts courus ; comptabilisation à la date d'arrêté choisie et extourne le lendemain ; bilan et résultat à cette date
 - **Emprunts** (`emprunts.js`) : lecture du tableau d'amortissement de la banque (PDF, Excel .xlsx, CSV, photo) vérifiée par le calcul, ou échéancier calculé ; passation des échéances, répartition de la mensualité trouvée dans un relevé bancaire, capital restant dû à moins d'un an, de un à cinq ans et au-delà, export de l'échéancier
 - **Comptes annuels** : bilan actif et passif, compte de résultat, détail des comptes, soldes intermédiaires de gestion et annexe (règles et méthodes, immobilisations, amortissements, dépréciations, échéances, capitaux propres, provisions, dettes, charges à payer…), au format A4 avec couverture, sommaire et pagination, colonnes N et N-1 (exercice précédent réel, durée indiquée si elle diffère de 12 mois), variations en euros et en pourcentage, textes de l'annexe modifiables avant l'export en PDF
@@ -44,7 +49,7 @@ Aucune facture n'est envoyée à un service de reconnaissance : tout le traiteme
 
 ## Limites
 
-Outil de tenue simplifiée, non certifié. Il ne gère pas les comptes auxiliaires, le lettrage, les devises, les stocks ni les provisions. Faites valider vos comptes annuels et votre FEC par un professionnel, par exemple avec l'outil Test Compta Demat de la DGFiP.
+Outil de tenue simplifiée, non certifié. Il ne gère pas les comptes auxiliaires, les devises ni les provisions. Faites valider vos comptes annuels et votre FEC par un professionnel, par exemple avec l'outil Test Compta Demat de la DGFiP.
 
 ## Mise en ligne
 
