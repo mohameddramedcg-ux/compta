@@ -36,6 +36,7 @@ h3{font-size:19px;margin-bottom:12px}
 .mbar{display:none}
 .side .min{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:4px 12px;margin-bottom:8px;background:none;border:1px solid var(--ln);justify-content:flex-start;color:var(--mu);font-size:14px}.side .min:hover{color:var(--ink);background:var(--pn2)}
 @media(max-width:900px){.side .min{display:none}}
+@media(min-width:601px){.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:901px){.app.mini{display:block}.app.mini .side{display:none}.app.mini .mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:7;background:var(--pn);border-bottom:1px solid var(--ln);height:52px}.app.mini .mbar button{min-height:40px}.app.mini main{max-width:none}.app.mini .split-r{top:64px;height:calc(100vh - 76px)}.app.mini .ca-pv{top:64px;max-height:calc(100vh - 76px)}}
 @media(max-width:900px){.app{display:block}.mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:7;background:var(--pn);border-bottom:1px solid var(--ln);height:52px}.mbar button{min-height:40px}.mbar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side{display:none;position:fixed;top:52px;left:0;right:0;bottom:0;height:auto;border:0}.app.open .side{display:block}}
@@ -141,6 +142,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 <script src="factures.js"></script>
 <script src="robot.js"></script>
 <script src="releves.js"></script>
+<script src="emprunts.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -166,7 +168,7 @@ const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
 /* Menu de gauche : rubriques regroupées par catégorie, chaque catégorie s'ouvre et se ferme */
-const MENU=[['',[['tableau','Tableau de bord']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['immobilisations','Immobilisations'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
+const MENU=[['',[['tableau','Tableau de bord']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
 const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
 let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
 let MN=false;try{MN=localStorage.getItem('compta-menu-min')==='1'}catch(e){}/* menu réduit, sur ordinateur */
@@ -229,7 +231,7 @@ function sample(){
 function migrate(o){
   o.journals=o.journals||{};for(const k in JDEF)if(!o.journals[k])o.journals[k]=JDEF[k];
   o.assets=o.assets||[];o.aseq=o.aseq||o.assets.reduce((m,a)=>Math.max(m,a.id),0);
-  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];o.banques=Array.isArray(o.banques)?o.banques:[];o.robot=o.robot&&Array.isArray(o.robot.ex)?o.robot:{ex:[],franchise:false};
+  o.lock=o.lock||'';o.siren=o.siren||'';o.rules=o.rules??RULES;o.trash=o.trash||null;o.tiers=o.tiers||[];o.cuts=Array.isArray(o.cuts)?o.cuts:[];o.loans=Array.isArray(o.loans)?o.loans:[];o.banques=Array.isArray(o.banques)?o.banques:[];o.robot=o.robot&&Array.isArray(o.robot.ex)?o.robot:{ex:[],franchise:false};
   const have=new Set(o.accounts.map(a=>a[0]));for(const a of PCG)if(!have.has(a[0]))o.accounts.push(a.slice());
   for(const e of o.entries)if(!e.pd)e.pd=e.date;
   if(!Array.isArray(o.fy)||!o.fy.length){const ys=[...o.entries.map(e=>e.date.slice(0,4)),String(o.year||'').slice(0,4)||today().slice(0,4)].filter(y=>/^\d{4}$/.test(y)).sort();
@@ -333,23 +335,46 @@ const perLab=r=>{const f=S.fy.find(x=>x.e===r.e);return f?fyLab(f):fyLab0(r)};
 const rowY=(a,Y)=>sched(a).find(r=>r.y===Y);
 const cumEnd=(a,Y)=>{let c=0;for(const r of sched(a))if(r.e<=Y)c=r.cum;return c};
 const inService=(a,Y)=>a.date<=Y&&!(a.out&&a.out.date<=Y);
-function dotDue(Y){const g=new Map();let t=0;for(const a of S.assets){if(a.out&&a.out.date<=Y)continue;const r=rowY(a,Y);if(r&&r.dot){const n=amOf(a);g.set(n,(g.get(n)||0)+r.dot);t+=r.dot}}return {g,t}}
-function dotState(Y){const {t}=dotDue(Y),e=S.entries.find(x=>x.src==='dot'+Y),b=e?e.lines.reduce((s,l)=>s+l[1],0):0;
-  return {t,e,txt:!t&&!e?'Aucune dotation':e&&e.num?'Validées':e&&b===t?'Comptabilisées':e?'À mettre à jour':'À comptabiliser',todo:t>0&&(!e||(!e.num&&b!==t))}}
-function bookDot(Y){const d=Y,L=fyLab(fyOf(Y));if(d<=S.lock)return 'L’exercice '+L+' est validé : impossible de comptabiliser au '+fd(d)+'.';
-  const {g,t}=dotDue(Y);if(!t)return 'Aucune dotation à comptabiliser pour '+L+'.';
+/* Dotation cumulée depuis le début de l'exercice jusqu'à une date d'arrêté */
+function dotAt(a,D){
+  const f=fyOf(D),r=f&&rowY(a,f.e);if(!r||!r.dot||a.date>D)return 0;if(D>=r.e)return r.dot;
+  let from=r.s>a.date?r.s:a.date,end=addD(shiftM(a.date,a.dur*12),-1);if(a.mode==='D'){from=from.slice(0,8)+'01';end=addD(shiftM(a.date.slice(0,8)+'01',a.dur*12),-1)}
+  if(a.rep&&a.rep.d>=from)from=addD(a.rep.d,1);if(end>r.e||end<from)end=r.e;if(r.out&&a.out.date<end)end=a.out.date;if(D>=end)return r.dot;if(D<from)return 0;
+  return Math.min(r.dot,Math.round(r.dot*d360d(from,D)/d360d(from,end)))}
+const cumAt=(a,D)=>{const f=fyOf(D),r=f&&rowY(a,f.e);return r?r.cum-r.dot+dotAt(a,D):cumEnd(a,D)};
+/* Dotations déjà passées plus tôt dans l'exercice (situations intermédiaires) */
+const dotPrev=D=>{const f=fyOf(D);return S.entries.filter(e=>/^dot/.test(e.src||'')&&f&&e.date>=f.s&&e.date<D)};
+/* Reste à doter à la date D : cumul à cette date moins ce qui est déjà passé */
+function dotDue(D){
+  const g=new Map(),da={};let t=0;const put=(id,n,v)=>{if(!v)return;g.set(n,(g.get(n)||0)+v);t+=v;const x=da[id]||(da[id]=[n,0]);x[1]+=v};
+  const sorti=a=>a&&a.out&&a.out.date<=D;
+  for(const a of S.assets)if(!sorti(a))put(a.id,amOf(a),dotAt(a,D));
+  for(const e of dotPrev(D)){if(e.da){for(const id in e.da)if(!sorti(S.assets.find(a=>a.id===+id)))put(id,e.da[id][0],-e.da[id][1])}else for(const l of e.lines)if(/^28/.test(l[0]))put('x'+l[0],l[0],l[1]-l[2])}
+  for(const [n,v] of g)if(!v)g.delete(n);for(const k in da)if(!da[k][1])delete da[k];
+  const L=g.size?[...(t>0?[['6811',t,0]]:t<0?[['6811',0,-t]]:[]),...[...g].map(([n,v])=>v>0?[n,0,v]:[n,-v,0])]:[];
+  return {g,t,da,L}}
+const memeL=(a,b)=>{const k=L=>JSON.stringify(L.map(l=>[l[0],l[1]-l[2]]).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1]));return k(a)===k(b)};
+function dotState(D){const {t,L}=dotDue(D),e=S.entries.find(x=>x.src==='dot'+D),ok=e&&memeL(e.lines,L);
+  return {t,e,txt:!L.length&&!e?'Aucune dotation':e&&e.num?'Validées':ok?'Comptabilisées':e?'À mettre à jour':'À comptabiliser',todo:!(e&&(e.num||ok))&&(L.length>0||!!e)}}
+function bookDot(D){
+  const f=fyOf(D),fin=f&&D===f.e;if(!f)return 'Aucun exercice ne couvre le '+fd(D)+'.';if(D<=S.lock)return (fin?'L’exercice '+fyLab(f):'La période')+' est validé'+(fin?'':'e')+' : impossible de comptabiliser au '+fd(D)+'.';
+  const {da,L}=dotDue(D),old=S.entries.find(x=>x.src==='dot'+D);
+  if(!L.length){if(old&&!old.num){S.entries=S.entries.filter(x=>x!==old);dotRedo(D);return ''}return 'Aucune dotation à comptabiliser au '+fd(D)+'.'}
   need('6811');for(const a of S.assets)if(!a.am)ensureAm(a.acc);
-  return replaceGen('dot'+Y,{date:d,pd:d,j:'OD',ref:'DOT-'+ymd(Y),lib:'Dotations aux amortissements '+L,lines:[['6811',t,0],...[...g].map(([n,v])=>[n,0,v])]})?'':'Dotations '+L+' déjà validées.'}
+  if(!replaceGen('dot'+D,{date:D,pd:D,j:'OD',ref:'DOT-'+ymd(D),lib:'Dotations aux amortissements '+(fin?fyLab(f):'au '+fd(D)),lines:L,da}))return 'Dotations au '+fd(D)+' déjà validées.';
+  dotRedo(D);return ''}
+/* Les dotations passées à une date ultérieure du même exercice sont recalculées */
+function dotRedo(D){const f=fyOf(D);if(!f)return;const e=S.entries.filter(e=>/^dot/.test(e.src||'')&&!e.num&&e.date>D&&e.date<=f.e).sort((a,b)=>a.date<b.date?-1:1)[0];if(e)bookDot(e.date)}
 function cede(a,date,price){
   if(!okDate(date))return 'Indiquez la date de cession.';
   if(date<=S.lock)return 'Cette date est dans une période validée (jusqu’au '+fd(S.lock)+').';
   if(date<a.date)return 'La cession ne peut pas précéder la mise en service.';
   if(!fyOf(date))return 'Aucun exercice ne couvre cette date : créez-le dans la rubrique Exercices et balances.';
-  a.out={date,price};const Y=fyOf(date).e,r=rowY(a,Y),dot=r?r.dot:0,cum=cumEnd(a,Y),vnc=a.base-cum,n=a.am||ensureAm(a.acc);
+  a.out={date,price};const Y=fyOf(date).e,r=rowY(a,Y),dot=(r?r.dot:0)-S.entries.reduce((s,e)=>s+(e.da&&e.da[a.id]&&e.date>=fyOf(date).s&&e.date<=Y&&(e.num||e.date<date)?e.da[a.id][1]:0),0),cum=cumEnd(a,Y),vnc=a.base-cum,n=a.am||ensureAm(a.acc);
   need('6811');need('657');need('757');const bk=pref('512');
-  const L=[];if(dot)L.push(['6811',dot,0],[n,0,dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push([bk,price,0],['757',0,price]);
+  const L=[];if(dot>0)L.push(['6811',dot,0],[n,0,dot]);else if(dot<0)L.push([n,-dot,0],['6811',0,-dot]);if(cum)L.push([n,cum,0]);if(vnc)L.push(['657',vnc,0]);L.push([a.acc,0,a.base]);if(price)L.push([bk,price,0],['757',0,price]);
   if(!replaceGen('ces'+a.id,{date,pd:date,j:'OD',ref:'CES-'+a.id,lib:(price?'Cession ':'Mise au rebut ')+a.lib,lines:L})){a.out=null;return 'Écriture de cession déjà validée.'}
-  return '';
+  dotRedo(addD(date,-1));return '';
 }
 
 /* FEC : article A.47 A-1 du livre des procédures fiscales */
@@ -444,7 +469,7 @@ function bkPlan(it){
   const dup=new Map(),used=new Set(),take=(i,o,f)=>{const x=(X.get(o.d+'|'+o.a)||[]).find(x=>!used.has(x)&&f(x));if(x){used.add(x);dup.set(i,x)}};
   it.ops.forEach((o,i)=>take(i,o,x=>x.l===o.l.slice(0,80).toLowerCase()));it.ops.forEach((o,i)=>{if(!dup.has(i))take(i,o,()=>true)});
   const inS=new Set(near.filter(x=>x.e.src==='rel'));
-  const fac=bkFac(),pris=new Set(it.ops.map(o=>o.fac).filter(Boolean)),cnt=useCount();
+  const fac=bkFac(),pris=new Set(it.ops.map(o=>o.fac).filter(Boolean)),cnt=useCount(),EV=empVus(),ep=new Set();
   const rules=S.rules.split('\n').map(l=>({l:l.trim(),p:l.split('=')})).filter(x=>x.p.length===2).map(x=>({k:x.p[0].trim().toLowerCase(),a:x.p[1].trim(),std:RULES.split('\n').includes(x.l)})).filter(x=>x.k&&AM.has(x.a));
   const ex=S.sample?[]:S.entries.filter(e=>e.src==='rel'&&e.lines.length===2).slice(-1500).map(e=>{const b=e.lines.find(l=>/^5[13]/.test(l[0])),x=e.lines.find(l=>l!==b);return b&&x&&!/^47/.test(x[0])?{m:REL.mots(e.lib),s:b[1]?1:-1,a:x[0],t:e.lib.slice(0,40)}:null}).filter(Boolean);
   const cp=n=>{const d=detailed(n,cnt);if(d.length)return d[0];if(AM.has(n)||!/^6/.test(n))return n;const g=n.slice(0,3);return cnt[g]?g:n};
@@ -456,7 +481,9 @@ function bkPlan(it){
     r.st=st;r.note=note;
     r.F=fac.get(o.a<0?1:-1,Math.abs(o.a)).filter(f=>(!pris.has(f.id)||f.id===o.fac)&&f.date<=addD(o.d,10)).map(f=>({...f,s:REL.lien(o,{ref:f.ref,lib:f.lib,nom:(S.tiers.find(t=>t.kw&&f.lib.toLowerCase().includes(t.kw))||{}).n})})).sort((a,b)=>b.s-a.s||(a.date<b.date?-1:1));
     const f=o.fac?r.F.find(f=>f.id===o.fac):o.fac===0||o.cp||st==='dup'||st==='lock'?null:r.F[0]&&r.F[0].s>=2?r.F[0]:null;
+    const em=o.a<0&&!o.cp&&!o.fac&&st!=='dup'&&st!=='lock'?empOp(o,ep,EV):null;
     if(o.cp){r.a=o.cp;r.why='Votre choix';r.sur=true}
+    else if(em){ep.add(em.k);r.a=em.l.acc;r.ech=em;r.F=[];r.sur=true;r.why='Échéance de « '+em.l.lib+' » : capital '+eur(em.x.k)+', intérêts '+eur(em.x.i)+(em.x.a?', assurance '+eur(em.x.a):'')}
     else if(f){r.fac=f;pris.add(f.id);r.a=f.a;r.sur=f.s>=2;r.why=o.fac?'Votre choix':f.s===3?'Numéro de facture et montant identiques':'Même tiers, même montant'}
     else{const low=o.l.toLowerCase(),R=rules.find(x=>low.includes(x.k)),nw=REL.mots(o.l),T=S.tiers.find(t=>t.ta&&(t.type==='vente')===(o.a>0)&&t.kw&&t.kw.split(' ').filter(w=>w.length>=4).some(w=>nw.includes(w))),m=REL.souvenir(o,ex),y=REL.type(o),k=!RB||o.a>0?null:RB.choisir([[FX.norm(o.l),2]],o.l,[]);
       if(R&&!(R.std&&T)){r.a=R.a;r.why='Règle « '+R.k.toUpperCase()+' »';r.sur=true}
@@ -515,8 +542,8 @@ function delFY(f){
   const wasCur=FY()===f;S.fy.splice(i,1);if(wasCur)S.year=S.fy[Math.min(i,S.fy.length-1)].e;return '';
 }
 function closeInfo(f){
-  const pf=fyPrev(f),nf=fyNext(f),nv=S.entries.filter(e=>inFY(f,e.date)&&!e.num).length,ds=dotState(f.e);
-  return {pf,nf,nv,ds,block:pf&&!pf.closed?'Clôturez d’abord l’exercice '+fyLab(pf)+'.':''};
+  const pf=fyPrev(f),nf=fyNext(f),nv=S.entries.filter(e=>inFY(f,e.date)&&!e.num).length,ds=dotState(f.e),ct=cutTodo(f.e,1);
+  return {pf,nf,nv,ds,ct,block:pf&&!pf.closed?'Clôturez d’abord l’exercice '+fyLab(pf)+'.':''};
 }
 function closeFY(f){
   const k=closeInfo(f);if(k.block)return k.block;
@@ -598,6 +625,8 @@ V.tableau=()=>{
   if(pf&&S.entries.some(e=>inFY(pf,e.date))&&!S.entries.some(e=>e.j==='AN'&&inY(e)))T.push(['etats','À-nouveaux '+YL()+' à générer depuis '+fyLab(pf)]);
   if(today()>lf.e)T.push(['exercices','Exercice suivant à créer (le dernier se termine le '+fd(lf.e)+')']);
   if(today()>cf.e&&!cf.closed)T.push(['exercices','Exercice '+YL()+' terminé, à clôturer']);
+  if(today()>=addD(cf.e,-31)&&!cf.closed&&cutTodo(cf.e,1))T.push(['cutoff','Cut-off au '+fd(cf.e)+' à comptabiliser']);
+  {const n=S.loans.reduce((s,l)=>s+empDus(l,today()).length,0);if(n)T.push(['emprunts',n+' échéance'+(n>1?'s':'')+' d’emprunt à passer'])}
   {const q=RQ.filter(r=>r.dos===DOS.cur).length;if(q)T.push(['banque',q+' relevé'+(q>1?'s':'')+' bancaire'+(q>1?'s':'')+' à contrôler'])}
   if(!S.siren)T.push(['plan','SIREN à renseigner pour le FEC']);
   const K=[['Chiffre d’affaires HT',ca,last>=0?`${MOIS[+mo[last].k.slice(5)-1]} : ${eur(mo[last].p)}${evo!==null?` (${evo>0?'+':''}${evo} %)`:''}`:'Aucune vente'],['Charges',chg,'Classe 6'],['Résultat',res,res>=0?'Bénéfice':'Perte'],['Trésorerie',tre,'Banque et caisse'],['Clients à encaisser',cli,'Compte 411'],['TVA à reverser',tva,'Collectée moins déductible']];
@@ -635,6 +664,7 @@ const linesHTML=d=>d.lines.map((l,i)=>`<tr><td style="min-width:8.5em"><input li
 const splitOn=()=>!!(FX&&(ui.inv||(ui.draft&&(ui.draft.pj||[]).length)));
 const formHTML=d=>`<form class="panel" id="ef" novalidate>
 <div class="grid"><div><label for="e-date">Date</label><input type="date" id="e-date" data-f="date" value="${esc(d.date)}"></div><div><label for="e-j">Journal</label><select id="e-j" data-f="j">${jOpts(d.j)}</select></div><div><label for="e-ref">N° de pièce</label><input id="e-ref" data-f="ref" value="${esc(d.ref)}" placeholder="FA-2026-31"></div><div><label for="e-pd">Date de la pièce</label><input type="date" id="e-pd" data-f="pd" value="${esc(d.pd)}"></div></div>
+<div class="grid" style="margin-top:12px"><div><label for="e-pa">Période concernée, du</label><input type="date" id="e-pa" data-f="pa" value="${esc(d.pa)}"></div><div><label for="e-pb">au</label><input type="date" id="e-pb" data-f="pb" value="${esc(d.pb)}"></div></div><p class="note" id="perh" style="margin:6px 0 0">${perHint(d)}</p>
 <div style="margin-top:12px"><label for="e-lib">Libellé</label><input id="e-lib" data-f="lib" value="${esc(d.lib)}" placeholder="Facture Maison Verdier"></div>
 ${FX?`<div class="chips">${pjChips(d.pj,'draft')}<label class="btn sm" for="pjf" role="button" tabindex="0">Joindre un justificatif</label><input type="file" id="pjf" accept="application/pdf,image/*" style="display:none"></div>`:''}
 <div class="scroll" style="margin-top:16px"><table class="lines"><thead><tr><th>Compte</th><th class="n">Débit</th><th class="n">Crédit</th><th></th></tr></thead><tbody id="lb">${linesHTML(d)}</tbody><tfoot><tr class="tot"><td>Totaux</td><td class="n" id="td"></td><td class="n" id="tc"></td><td></td></tr></tfoot></table></div>
@@ -715,17 +745,18 @@ function repPanel(){
 <div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th class="n">Valeur brute</th><th class="n">Amortissements au ${fd(k.d)}</th><th class="n">Valeur nette</th><th>Mise en service</th><th>Durée (ans)</th><th></th></tr></thead><tbody>${k.L.map((x,i)=>`<tr><td class="acc">${esc(x.acc)}</td><td><input id="rp-l-${i}" value="${esc(lab(x.acc))}" aria-label="Désignation ${esc(x.acc)}"></td><td class="n">${eur(x.base)}</td><td class="n">${eur(x.cum)}${x.am?`<span class="al">${esc(x.am)}</span>`:'<span class="al">aucun compte 28 trouvé</span>'}</td><td class="n">${eur(x.base-x.cum)}</td><td><input type="date" id="rp-d-${i}" max="${k.d}" aria-label="Mise en service ${esc(x.acc)}"></td><td><input type="number" id="rp-n-${i}" min="1" max="50" value="5" style="width:5em" aria-label="Durée ${esc(x.acc)}"></td><td><button class="sm pri" data-act="repAdd" data-i="${i}">Ajouter au registre</button></td></tr>`).join('')}</tbody></table></div><p class="err" id="rperr" role="alert" style="margin:6px 0 0"></p></div>`;
 }
 V.immobilisations=()=>{
-  const Y=S.year,A=[...S.assets].sort((a,b)=>a.date<b.date?-1:1),ds=dotState(Y);let vb=0,ac=0;
-  for(const a of A)if(inService(a,Y)){vb+=a.base;ac+=cumEnd(a,Y)}
-  const YLb=YL(),rows=A.map(a=>{const r=rowY(a,Y),c=cumEnd(a,Y),act=a.date<=Y,ce=a.out&&S.entries.find(e=>e.src==='ces'+a.id),cv=ce&&ce.num;
-    let h=`<tr class="g"><td style="min-width:12em">${esc(a.lib)}<span class="al"><span class="acc">${esc(a.acc)}</span> ${esc(lab(a.acc))}${a.out?` · ${a.out.price?'cédée':'mise au rebut'} le ${fd(a.out.date)}${a.out.price?' pour '+eur(a.out.price):''}`:''}</span></td><td class="n" style="text-align:left">${fd(a.date)}</td><td class="n">${eur(a.base)}</td><td style="white-space:nowrap">${a.dur} ans · ${a.mode==='D'?'dégressif ×'+String(COEF(a.dur)).replace('.',','):'linéaire'}</td><td class="n">${act?eur(r?r.dot:0):'—'}</td><td class="n">${act?eur(c):'—'}</td><td class="n">${act?eur(a.base-c):'—'}</td>
+  const Y=S.year,D=CD(),A=[...S.assets].sort((a,b)=>a.date<b.date?-1:1),ds=dotState(D);let vb=0,ac=0;
+  for(const a of A)if(inService(a,D)){vb+=a.base;ac+=cumAt(a,D)}
+  const YLb=D===Y?YL():'au '+fd(D),Pv=dotPrev(D).reduce((s,e)=>s+e.lines.reduce((x,l)=>x+(/^28/.test(l[0])?l[2]-l[1]:0),0),0),rows=A.map(a=>{const c=cumAt(a,D),act=a.date<=D,ce=a.out&&S.entries.find(e=>e.src==='ces'+a.id),cv=ce&&ce.num;
+    let h=`<tr class="g"><td style="min-width:12em">${esc(a.lib)}<span class="al"><span class="acc">${esc(a.acc)}</span> ${esc(lab(a.acc))}${a.out?` · ${a.out.price?'cédée':'mise au rebut'} le ${fd(a.out.date)}${a.out.price?' pour '+eur(a.out.price):''}`:''}</span></td><td class="n" style="text-align:left">${fd(a.date)}</td><td class="n">${eur(a.base)}</td><td style="white-space:nowrap">${a.dur} ans · ${a.mode==='D'?'dégressif ×'+String(COEF(a.dur)).replace('.',','):'linéaire'}</td><td class="n">${act?eur(dotAt(a,D)):'—'}</td><td class="n">${act?eur(c):'—'}</td><td class="n">${act?eur(a.base-c):'—'}</td>
 <td><div class="acts" style="flex-wrap:nowrap"><button class="sm" data-act="plan" data-id="${a.id}" aria-expanded="${ui.openA===a.id}">Plan</button>${a.out?(cv?'':`<button class="sm" data-act="uncede" data-id="${a.id}">Annuler la sortie</button>`):`<button class="sm" data-act="cesOpen" data-id="${a.id}">Céder</button>`}${cv?'':ui.del==='a'+a.id?`<button class="sm dg" data-act="delAOk" data-id="${a.id}">Confirmer</button>`:`<button class="sm" data-act="delA" data-id="${a.id}">Supprimer</button>`}</div></td></tr>`;
     if(ui.ces===a.id)h+=`<tr class="sub"><td colspan="8"><form id="cesf" data-id="${a.id}"><div class="grid"><div><label for="c-d">Date de sortie</label><input type="date" id="c-d" value="${esc(today()>S.lock?today():'')}"></div><div><label for="c-p">Prix de cession HT (0 = mise au rebut)</label><input id="c-p" class="n" inputmode="decimal" value="0"></div><div class="acts"><button class="pri" type="submit">Comptabiliser la sortie</button><button type="button" data-act="cesNo">Annuler</button></div></div><p class="note" style="margin:8px 0 0">L’écriture passe la dotation complémentaire jusqu’à la date de sortie, sort la valeur brute et les amortissements, constate la valeur nette (657) et le prix encaissé en banque (757), selon le plan comptable en vigueur depuis 2025.</p><p class="err" id="cerr" role="alert" style="margin:4px 0 0"></p></form></td></tr>`;
     if(ui.openA===a.id)h+=`<tr class="sub"><td colspan="8"><div class="scroll"><table><thead><tr><th>Exercice</th><th class="n">Dotation</th><th class="n">Amortissements cumulés</th><th class="n">Valeur nette</th></tr></thead><tbody>${sched(a).map(r=>`<tr${r.y===Y?' style="color:var(--yl)"':''}><td>${esc(perLab(r))} <span class="mu">(${fd(r.s)} – ${fd(r.e)})</span>${r.out?' (jusqu’à la sortie)':''}</td><td class="n">${eur(r.dot)}</td><td class="n">${eur(r.cum)}</td><td class="n">${eur(r.vnc)}</td></tr>`).join('')}</tbody></table></div></td></tr>`;
     return h}).join('');
-  return `<div class="head"><div><h2>Valeur nette des immobilisations : ${eur(vb-ac)} au ${fd(Y)}</h2><p>${A.length} immobilisation${A.length>1?'s':''} au registre. Dotation ${esc(YLb)} : ${eur(ds.t)}, ${ds.txt.toLowerCase()}.</p></div>${ds.t&&!(ds.e&&ds.e.num)?`<button class="pri" data-act="dot">${ds.e?'Mettre à jour':'Comptabiliser'} les dotations ${esc(YLb)}</button>`:''}</div>
-<div class="kpis k3"><div class="kpi"><span>Valeur brute en service</span><b>${eur(vb)}</b></div><div class="kpi"><span>Amortissements cumulés</span><b>${eur(ac)}</b></div><div class="kpi"><span>Dotation ${esc(YLb)}</span><b>${eur(ds.t)}</b><small>${esc(ds.txt)}</small></div></div>
-${repPanel()}<div class="cols wide"><div class="panel"><h3>Registre des immobilisations</h3><div class="scroll"><table><thead><tr><th>Immobilisation</th><th>Mise en service</th><th class="n">Valeur HT</th><th>Durée</th><th class="n">Dotation ${esc(YLb)}</th><th class="n">Cumul au ${fd(Y)}</th><th class="n">Valeur nette</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">Aucune immobilisation.</td></tr>'}</tbody></table></div><p class="note">Plan calculé par exercice comptable. Linéaire : prorata temporis en jours (année de 360 jours). Dégressif : prorata en mois, coefficients 1,25 (3-4 ans), 1,75 (5-6 ans), 2,25 (au-delà), bascule en linéaire quand il devient plus favorable.</p></div>
+  return `<div class="head"><div><h2>Valeur nette des immobilisations : ${eur(vb-ac)} au ${fd(D)}</h2><p>${A.length} immobilisation${A.length>1?'s':''} au registre. Dotation ${esc(YLb)}${Pv?' restant à passer':''} : ${eur(ds.t)}, ${ds.txt.toLowerCase()}.</p></div>${ds.t&&!(ds.e&&ds.e.num)?`<button class="pri" data-act="dot">${ds.e?'Mettre à jour':'Comptabiliser'} les dotations ${esc(YLb)}</button>`:''}</div>
+${cutBar('Dotations arrêtées au')}${Pv?`<p class="note">${eur(Pv)} de dotations sont déjà passées plus tôt dans l’exercice : seul le complément est comptabilisé.</p>`:''}
+<div class="kpis k3"><div class="kpi"><span>Valeur brute en service</span><b>${eur(vb)}</b></div><div class="kpi"><span>Amortissements cumulés</span><b>${eur(ac)}</b></div><div class="kpi"><span>Dotation ${esc(YLb)}</span><b>${eur(ds.t)}</b><small>${esc(ds.txt)}${Pv?', après '+eur(Pv)+' déjà passés':''}</small></div></div>
+${repPanel()}<div class="cols wide"><div class="panel"><h3>Registre des immobilisations</h3><div class="scroll"><table><thead><tr><th>Immobilisation</th><th>Mise en service</th><th class="n">Valeur HT</th><th>Durée</th><th class="n">Dotation de l’exercice${D===Y?'':' au '+fd(D)}</th><th class="n">Cumul au ${fd(D)}</th><th class="n">Valeur nette</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">Aucune immobilisation.</td></tr>'}</tbody></table></div><p class="note">Plan calculé par exercice comptable. Linéaire : prorata temporis en jours (année de 360 jours). Dégressif : prorata en mois, coefficients 1,25 (3-4 ans), 1,75 (5-6 ans), 2,25 (au-delà), bascule en linéaire quand il devient plus favorable.</p></div>
 <form class="panel" id="asf"><h3>Ajouter une immobilisation</h3><div class="grid one">
 <div><label for="i-l">Désignation</label><input id="i-l" placeholder="Véhicule utilitaire"></div>
 <div><label for="i-a">Compte</label><input id="i-a" list="acs2" value="2183"></div>
@@ -736,8 +767,128 @@ ${repPanel()}<div class="cols wide"><div class="panel"><h3>Registre des immobili
 <button class="pri" type="submit">Ajouter au registre</button><p class="err" id="ierr" role="alert" style="margin:0"></p></div></form></div>`;
 };
 
+/* ---------- Cut-off : rattachement des charges et des produits à la date d'arrêté ---------- */
+const CD=()=>ui.cut&&inFY(FY(),ui.cut)?ui.cut:FY().e;
+const finM=d=>addD(shiftM(d.slice(0,8)+'01',1),-1);
+function cutBar(t){const f=FY(),D=CD(),td=today(),q=[],add=(l,d)=>{if(inFY(f,d)&&d!==D&&!q.some(x=>x[1]===d))q.push([l,d])};
+  add('Fin d’exercice',f.e);const m=addD(td.slice(0,8)+'01',-1);add('Fin du mois dernier',m);for(let i=3;i<fyMonths(f);i+=3)add(fd(finM(shiftM(f.s,i-1))),finM(shiftM(f.s,i-1)));
+  return `<div class="panel" style="margin-bottom:20px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end"><div><label for="cutd">${t}</label><input type="date" id="cutd" value="${D}" min="${S.fy[0].s}" max="${S.fy[S.fy.length-1].e}"></div><div class="acts">${q.map(([l,d])=>`<button type="button" class="sm" data-act="cutD" data-d="${d}">${esc(l)}</button>`).join('')}</div></div></div>`}
+/* nature : libellé, compte de contrepartie, sens du compte de charge ou produit (1 débit), compte de TVA, intitulés */
+const CT={CCA:['Charges constatées d’avance','486',-1],PCA:['Produits constatés d’avance','487',1],FNP:['Factures non parvenues','4081',1,'44586'],FAE:['Factures à établir','4181',-1,'44587'],PER:['Personnel : charges à payer (congés, primes)','4286',1],SOC:['Organismes sociaux : charges à payer','4386',1],FIS:['État : impôts et taxes à payer','4486',1],ICNE:['Intérêts courus sur emprunts','1688',1]};
+const CLAB={'486':'Charges constatées d’avance','487':'Produits constatés d’avance','4081':'Fournisseurs - Factures non parvenues','4181':'Clients - Factures à établir','44586':'TVA sur factures non parvenues','44587':'TVA sur factures à établir','4286':'Personnel - Autres charges à payer','4386':'Organismes sociaux - Autres charges à payer','4486':'État - Charges à payer','1688':'Intérêts courus sur emprunts','6611':'Intérêts des emprunts et dettes','616':'Primes d’assurances','164':'Emprunts auprès des établissements de crédit'};
+const cptOf=(n,cnt)=>detailed(n,cnt)[0]||n;
+const GENS=/^(cut|ext|ech|emp|dot|an|bal|ces)/;
+const nj=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+function perBad(a,b){if(!a&&!b)return '';if(!okDate(a)||!okDate(b))return 'Période concernée : indiquez les deux dates, ou aucune.';if(b<a)return 'Période concernée : la fin précède le début.';if(nj(a,b)>3700)return 'Période concernée : dix ans au plus.';return ''}
+/* Part d'une écriture à rattacher à une autre période, à la date D */
+function perPart(date,per,D){const [a,b]=per,t=nj(a,b);if(date<=D)return b<=D?0:a>D?1:nj(addD(D,1),b)/t;return a>D?0:b<=D?1:nj(a,D)/t}
+function perHint(d){
+  if(!d.pa&&!d.pb)return 'Facultatif. À remplir si la facture couvre plusieurs mois ou une autre période (assurance, loyer, abonnement) : le cut-off sera calculé tout seul.';
+  const x=perBad(d.pa,d.pb);if(x)return x;const f=okDate(d.date)&&fyOf(d.date);if(!f)return '';
+  let c=0,p=0;for(const l of d.lines||[]){const a=(l.a||'').trim(),v=toC(l.d)-toC(l.c);if(a[0]==='6')c+=v;if(a[0]==='7')p-=v}const v=c||p;
+  const ap=Math.round(v*perPart(d.date,[d.pa,d.pb],f.e)),pe=addD(f.s,-1),av=Math.round(v*perPart(d.date,[d.pa,d.pb],pe));
+  if(ap)return eur(ap)+' HT concernent l’exercice suivant : '+(c?'charge constatée':'produit constaté')+' d’avance au '+fd(f.e)+'.';
+  if(av)return eur(av)+' HT concernent la période avant le '+fd(f.s)+' : '+(c?'facture non parvenue':'facture à établir')+' au '+fd(pe)+'.';return 'Période entièrement dans l’exercice : aucun retraitement au '+fd(f.e)+'.'}
+function cutRows(D){
+  const f=fyOf(D),R=[];if(!f)return R;const pf=fyPrev(f),prior=pf&&S.entries.some(e=>/^cut/.test(e.src||'')&&e.src.endsWith(pf.e));
+  for(const e of S.entries){if(!e.per||GENS.test(e.src||''))continue;if(e.date<f.s&&!prior)continue;const q=perPart(e.date,e.per,D);if(!q)continue;
+    for(const k of ['6','7']){const L=e.lines.filter(l=>l[0][0]===k).map(l=>[l[0],Math.round((l[1]-l[2])*(k==='6'?1:-1)*q)]).filter(l=>l[1]);if(!L.length)continue;const ht=L.reduce((s,l)=>s+l[1],0),post=e.date>D;
+      const tva=post?Math.round(e.lines.reduce((s,l)=>s+(/^445[267]/.test(l[0])?l[1]-l[2]:0),0)*(k==='6'?1:-1)*q):0;R.push({ty:k==='6'?(post?'FNP':'CCA'):(post?'FAE':'PCA'),e,lib:e.lib,L,ht,tva,q})}}
+  for(const c of S.cuts)if(c.d===D)R.push({ty:c.ty,c,lib:c.lib,L:[[c.acc,c.ht]],ht:c.ht,tva:Math.round(c.ht*(c.tv||0)/100)});
+  for(const l of S.loans){const x=icne(l,D);if(x)R.push({ty:'ICNE',l,lib:l.lib,L:[[l.ai,x]],ht:x,tva:0})}
+  return R}
+function cutCalc(D){const R=cutRows(D),cnt=useCount(),o=[];
+  for(const ty in CT){const A=R.filter(r=>r.ty===ty),[lib,ct,g,tv]=CT[ty],m=new Map(),put=(a,v)=>m.set(a,(m.get(a)||0)+v);let t=0;
+    for(const r of A){for(const [a,v] of r.L)put(a,g*v);if(tv&&r.tva)put(cptOf(tv,cnt),g*r.tva);t+=r.ht+(tv?r.tva:0)}if(A.length)put(cptOf(ct,cnt),-g*t);
+    const L=[...m].filter(x=>x[1]).map(([a,v])=>v>0?[a,v,0]:[a,0,-v]).sort((x,y)=>(y[1]>0)-(x[1]>0)),e=S.entries.find(x=>x.src==='cut'+ty+D),ok=e&&memeL(e.lines,L);
+    if(A.length||e)o.push({ty,lib,A,L,t,ht:A.reduce((s,r)=>s+r.ht,0),e,x:S.entries.find(x=>x.src==='ext'+ty+D),st:e&&e.num?(ok?'Validée':'Validée, montant différent du calcul'):ok?'Comptabilisée':e?'À mettre à jour':L.length?'À comptabiliser':'Rien à passer',todo:!(e&&(e.num||ok))&&(L.length>0||!!e)})}
+  return o}
+const cutTodo=(D,sansDot)=>D>S.lock&&(cutCalc(D).some(k=>k.todo)||(!sansDot&&dotState(D).todo));
+function bookCut(D,ext){
+  if(D<=S.lock)return 'La période est validée jusqu’au '+fd(S.lock)+' : impossible de comptabiliser au '+fd(D)+'.';const f=fyOf(D),n=addD(D,1);
+  const C=cutCalc(D);if(ext&&!fyOf(n)&&C.some(k=>k.L.length))addFY(n,endAfter(n,12));
+  for(const k of C){const sc='cut'+k.ty+D,sx='ext'+k.ty+D;if(!k.L.length){S.entries=S.entries.filter(e=>e.num||(e.src!==sc&&e.src!==sx));continue}
+    for(const l of k.L)ensureAcc(l[0],CLAB[l[0]]||PL.get(l[0])||'Compte '+l[0]);const b={j:'OD',ref:k.ty+'-'+ymd(D)};
+    replaceGen(sc,{...b,date:D,pd:D,lib:k.lib+' au '+fd(D),lines:k.L});
+    if(ext)replaceGen(sx,{...b,date:n,pd:n,lib:'Extourne : '+k.lib+' au '+fd(D),lines:k.L.map(([a,d,c])=>[a,c,d])});else S.entries=S.entries.filter(e=>e.num||e.src!==sx)}
+  return ''}
+const CSUS=/^(612|613|6156|616|6183|6281|651)/;
+/* Factures dont la période mérite d'être renseignée */
+/* les charges identiques passées presque chaque mois (loyer mensuel) sont déjà dans la bonne période */
+function cutSus(D){const f=fyOf(D),lim=addD(D,45),K=e=>e.lines.filter(l=>l[0][0]==='6').map(l=>l[0]+l[1]).join(),N={};for(const e of S.entries)if(inFY(f,e.date)){const k=K(e);if(k)N[k]=(N[k]||0)+1}
+  return S.entries.filter(e=>!e.per&&!e.ech&&!(e.date<=D&&N[K(e)]>=6)&&!e.perNo&&!GENS.test(e.src||'')&&!/^(AN|RB|OD)$/.test(e.j)&&e.date>=f.s&&(e.date<=D?e.lines.some(l=>CSUS.test(l[0])&&l[1]):e.date<=lim&&e.lines.some(l=>l[0][0]==='6'&&l[1])&&e.lines.some(l=>/^401/.test(l[0])))).map(e=>({e,v:e.lines.reduce((s,l)=>s+(l[0][0]==='6'?l[1]-l[2]:0),0)})).sort((a,b)=>b.v-a.v)}
+V.cutoff=()=>{
+  const D=CD(),f=FY(),C=cutCalc(D),ds=dotState(D),n=C.filter(k=>k.todo).length+(ds.todo?1:0),lk=D<=S.lock,ext=ui.cutX!==false,sus=cutSus(D),nat=ui.cutTy||'FNP';
+  const imp=C.reduce((s,k)=>s-CT[k.ty][2]*k.ht,0)-ds.t;
+  const row=r=>`<tr><td style="min-width:12em">${esc(r.lib)}<span class="al">${r.e?`${esc(r.e.ref||r.e.j)} du ${fd(r.e.date)} · période du ${fd(r.e.per[0])} au ${fd(r.e.per[1])} · ${String(Math.round(r.q*1000)/10).replace('.',',')} %`:r.l?'Calculés depuis la dernière échéance':'Ajoutée à la main'}</span></td><td class="acc">${r.L.map(l=>esc(l[0])).join(', ')}</td><td class="n">${eur(r.ht)}</td><td class="n">${r.tva?eur(r.tva):''}</td><td>${r.e?`<button type="button" class="sm" data-act="perDel" data-id="${r.e.id}">Retirer la période</button>`:r.c&&!lk?`<button type="button" class="sm" data-act="cutDel" data-id="${r.c.id}">Supprimer</button>`:r.l?'<a class="btn sm" href="#emprunts">Emprunts</a>':''}</td></tr>`;
+  return `<div class="head"><div><h2>Cut-off au ${fd(D)} : ${n?n+' écriture'+(n>1?'s':'')+' à passer':'tout est à jour'}</h2><p>Chaque charge et chaque produit est rattaché à la bonne période. Choisissez une fin de mois, de trimestre ou d’exercice.</p></div>${n&&!lk?`<button type="button" class="pri" data-act="cutBook">Tout comptabiliser au ${fd(D)}</button>`:''}</div>
+${cutBar('Date d’arrêté')}${lk?`<div class="flash">Période validée jusqu’au ${fd(S.lock)} : cet arrêté n’est plus modifiable.</div>`:`<label class="ck" style="margin:0 0 16px"><input type="checkbox" id="cutx"${ext?' checked':''}>Extourner le ${fd(addD(D,1))} (écriture inverse du cut-off, hors amortissements)</label>`}
+<div class="panel"><h3>Écritures d’arrêté</h3><div class="scroll"><table><thead><tr><th>Nature</th><th class="n">Montant</th><th>État</th></tr></thead><tbody>${C.map(k=>`<tr><td>${esc(k.lib)} <span class="acc">${CT[k.ty][1]}</span></td><td class="n">${eur(k.t)}</td><td><span class="vt${k.todo?'':' ok'}">${esc(k.st)}</span>${k.x?`<span class="al">Extourne au ${fd(k.x.date)}</span>`:''}</td></tr>`).join('')}<tr><td>Dotations aux amortissements <span class="acc">6811</span></td><td class="n">${eur(ds.t)}</td><td><span class="vt${ds.todo?'':' ok'}">${esc(ds.txt)}</span></td></tr></tbody><tfoot><tr class="tot"><td>Effet sur le résultat</td><td class="n ${imp<0?'bad':'ok'}">${eur(imp)}</td><td></td></tr></tfoot></table></div></div>
+${C.filter(k=>k.A.length).map(k=>`<div class="panel" style="margin-top:20px"><h3>${esc(k.lib)}</h3><div class="scroll"><table><thead><tr><th>Pièce</th><th>Compte</th><th class="n">HT</th><th class="n">TVA</th><th></th></tr></thead><tbody>${k.A.map(row).join('')}</tbody></table></div></div>`).join('')}
+${sus.length?`<div class="panel" style="margin-top:20px"><h3>Périodes à renseigner : ${sus.length}</h3><p class="note" style="margin-top:0">Assurances, loyers, abonnements et factures reçues juste après le ${fd(D)}. Indiquez la période couverte ; l’écriture d’origine ne change pas, même validée.</p><div class="scroll"><table><thead><tr><th>Pièce</th><th class="n">HT</th><th>Du</th><th>Au</th><th></th></tr></thead><tbody>${sus.slice(0,25).map(({e,v})=>{const q=e.date>D?[D.slice(0,8)+'01',D,'Mois du '+fd(D).slice(3)]:[e.pd||e.date,addD(shiftM(e.pd||e.date,12),-1),'12 mois'];return `<tr><td style="min-width:12em">${esc(e.lib)}<span class="al">${fd(e.date)} · ${esc(e.ref)}</span></td><td class="n">${eur(v)}</td><td><input type="date" id="pa${e.id}" aria-label="Début de période, ${esc(e.lib)}"></td><td><input type="date" id="pb${e.id}" aria-label="Fin de période, ${esc(e.lib)}"></td><td><div class="acts"><button type="button" class="sm pri" data-act="perSet" data-id="${e.id}">Enregistrer</button><button type="button" class="sm" data-act="perSet" data-id="${e.id}" data-a="${q[0]}" data-b="${q[1]}">${q[2]}</button><button type="button" class="sm" data-act="perNo" data-id="${e.id}">Sans objet</button></div></td></tr>`}).join('')}</tbody></table></div><p class="err" id="pererr" role="alert" style="margin:4px 0 0"></p></div>`:''}
+${lk?'':`<form class="panel" id="cutf" style="margin-top:20px"><h3>Ajouter une ligne au ${fd(D)}</h3><p class="note" style="margin-top:0">Pour ce qui n’a pas de facture dans le logiciel : facture attendue, congés payés, taxe à payer.</p><div class="grid"><div><label for="ct-t">Nature</label><select id="ct-t">${Object.keys(CT).filter(k=>k!=='ICNE').map(k=>`<option value="${k}"${k===nat?' selected':''}>${esc(CT[k][0])}</option>`).join('')}</select></div><div><label for="ct-l">Libellé</label><input id="ct-l" placeholder="Électricité de décembre"></div><div><label for="ct-a">Compte de charge ou de produit</label><input id="ct-a" list="acs" placeholder="606"></div><div><label for="ct-m">Montant HT (€)</label><input id="ct-m" class="n" inputmode="decimal"></div><div><label for="ct-v">TVA</label><select id="ct-v"${CT[nat][3]?'':' disabled'}><option value="20">20 %</option><option value="10">10 %</option><option value="5.5">5,5 %</option><option value="0"${CT[nat][3]?'':' selected'}>Sans TVA</option></select></div></div><p class="err" id="cterr" role="alert" style="margin:8px 0"></p><button type="submit">Ajouter la ligne</button></form>`}`};
+function cutAdd(){const err=t=>{$('#cterr').textContent=t},ty=$('#ct-t').value,lib=$('#ct-l').value.trim(),acc=$('#ct-a').value.trim(),ht=toC($('#ct-m').value),k=/^(PCA|FAE)$/.test(ty)?'7':'6';
+  if(!lib)return err('Indiquez un libellé.');if(acc[0]!==k)return err('Choisissez un compte de '+(k==='6'?'charge (classe 6).':'produit (classe 7).'));if(!AM.has(acc))return err('Compte '+acc+' inconnu : ajoutez-le dans Paramètres.');if(ht<=0)return err('Indiquez un montant HT positif.');
+  S.cuts.push({id:S.cuts.reduce((m,c)=>Math.max(m,c.id),0)+1,d:CD(),ty,lib,acc,ht,tv:CT[ty][3]?+$('#ct-v').value:0});ui.cutTy=ty;commit('Ligne ajoutée : comptabilisez l’arrêté pour la passer au journal.')}
+
+/* ---------- Emprunts ---------- */
+const EMP=window.Emprunts||null;
+const empK=(l,x)=>l.id+'|'+x.d;
+const empL=(l,x)=>[...(x.k?[[l.acc,x.k,0]]:[]),...(x.i?[[l.ai,x.i,0]]:[]),...(x.a?[[l.aa,x.a,0]]:[])];
+/* Écritures qui ressemblent à une échéance : sortie de banque avec du capital ou des intérêts d'emprunt */
+function empVus(){const K=new Set(),B=[];for(const e of S.entries){if(e.ech)K.add(e.ech);else if(e.lines.some(l=>/^(16|661)/.test(l[0])&&l[1]))for(const l of e.lines)if(/^5[13]/.test(l[0])&&l[2])B.push([e.date,l[2]])}return {K,B}}
+const empFait=(l,x,V)=>V.K.has(empK(l,x))?'Au journal':V.B.some(([d,v])=>v===x.t&&Math.abs(nj(d,x.d)-1)<=7)?'Déjà au journal':'';
+const empDus=(l,D,V=empVus())=>l.rows.filter(x=>x.d<=D&&x.d>S.lock&&x.d>=S.fy[0].s&&fyOf(x.d)&&x.t>0&&!empFait(l,x,V));
+function empOp(o,pris,V){let b=null;for(const l of S.loans)for(const x of l.rows){const e=Math.abs(nj(x.d,o.d)-1);if(x.t===-o.a&&e<=7&&!pris.has(empK(l,x))&&!empFait(l,x,V)&&(!b||e<b.e))b={l,x,e,k:empK(l,x)}}return b}
+const empCRD=(l,D)=>D<l.date?0:l.rows.reduce((r,x)=>x.d<=D?r-x.k:r,l.cap);
+/* Intérêts courus non échus : prorata en jours de la prochaine échéance */
+function icne(l,D){if(D<l.date)return 0;const i=l.rows.findIndex(x=>x.d>D);if(i<0)return 0;const a=i?l.rows[i-1].d:l.date,x=l.rows[i];return a>=x.d||a>=D?0:Math.round(x.i*(nj(a,D)-1)/(nj(a,x.d)-1))}
+async function empFile(files){
+  const f=files[0],et=t=>{const e=$('#emst');if(e)e.textContent=t};if(!f||!EMP)return;ui.empErr='';et(f.name+' : lecture…');
+  try{if(f.size>15e6)throw 'fichier trop volumineux.';const pos=async(f,onp)=>{if(!FX)throw 'lecture des PDF indisponible.';return FX.positions(/^image\//.test(f.type)?await FX.shrink(f):{buf:await f.arrayBuffer(),type:'application/pdf'},onp).catch(e=>{throw e&&e.name==='PasswordException'?'PDF protégé par un mot de passe : enregistrez-en une copie sans mot de passe.':e})};
+    const x=await EMP.lire(f,parseCSV,readText,pos,t=>et(f.name+' : '+t));ui.emp={...x,file:f.name,ocr:/^image\//.test(f.type),f:{lib:f.name.replace(/\.\w+$/,'').slice(0,60)}}}
+  catch(e){ui.emp=null;ui.empErr=f.name+' : '+(typeof e==='string'?e:'fichier illisible.')}
+  render();$('#emf')?.scrollIntoView({block:'start'})}
+function empKeep(){const E=ui.emp;if(!E||!$('#emf'))return;for(const k of ['lib','date','acc','bk','ai','aa','first','per']){const e=$('#em-'+k);if(e)E.f[k]=e.value.trim()}E.f.deb=!!$('#em-deb')?.checked}
+function empRes(){const E=ui.emp;if(E.rows)return {cap:E.cap,rows:E.rows,W:[]};return EMP.echeances(E.M,E.c,E.av,E.f.first&&!E.M.rows.every(x=>x.d)?{first:E.f.first,per:+(E.f.per||1)}:{})}
+function empCalc(){const err=t=>{$('#ecerr').textContent=t},v=i=>$('#ec-'+i).value,cap=toC(v('cap')),tx=parseFloat(v('tx').replace(',','.')),n=+v('n'),per=+v('per'),first=v('first');
+  if(cap<=0)return err('Indiquez le capital emprunté.');if(!(tx>=0&&tx<30))return err('Indiquez un taux annuel entre 0 et 30 %.');if(!Number.isInteger(n)||n<1||n>600)return err('Indiquez le nombre d’échéances, de 1 à 600.');if(!okDate(first))return err('Indiquez la date de la première échéance.');
+  ui.emp={rows:EMP.calculer({cap,tx,n,per,first,type:v('type'),ass:toC(v('ass'))}),cap,tx,per,file:'Échéancier calculé',f:{lib:'Emprunt de '+eur(cap)}};render();$('#emf').scrollIntoView({block:'start'})}
+const empW=w=>{const [k,v]=w.split(':');return {dates:'Les dates des échéances manquent : indiquez la première échéance et la périodicité.',ordre:'Les dates ne se suivent pas : une ligne est mal lue ou en double.',calcul:v+' montant'+(v>1?'s ne correspondent':' ne correspond')+' pas au calcul (échéance ou capital restant dû) : vérifiez les colonnes.',reste:'Le capital n’est pas soldé à la dernière échéance : il reste '+eur(+v)+'. Des lignes peuvent manquer.',negatif:'Certains montants sont négatifs : vérifiez les colonnes.'}[k]};
+function empReview(){
+  const E=ui.emp,R=empRes(),L=R.rows,f=E.f,per=L.length>1&&L[0].d&&L[1].d?Math.max(1,Math.round(nj(L[0].d,L[1].d)/30.4)):E.per||1,tx=E.tx!=null?E.tx:L.length&&L[0].d?EMP.taux(R.cap,L):0;
+  f.date=f.date||(L[0]&&L[0].d?EMP.mois(L[0].d,-per):'');const bl=R.W.some(w=>/^(dates|ordre|negatif)/.test(w))||!L.length||!R.cap;
+  const sel=(k,t)=>`<div><label for="ek-${k}">${t}</label><select id="ek-${k}" data-emc="${k}"><option value="-1">Aucune</option>${E.M.H.map((h,i)=>`<option value="${i}"${E.c[k]===i?' selected':''}>${esc((h||'Colonne '+(i+1)).slice(0,40))} (${eur(E.M.rows[0].A[i])})</option>`).join('')}</select></div>`,som=k=>L.reduce((s,x)=>s+x[k],0);
+  return `<form class="panel" id="emf" style="margin-top:20px"><h3>${esc(E.file)}</h3>${E.M&&!R.W.length?'<p class="ok" style="margin:0 0 8px">Lecture vérifiée : chaque échéance se recalcule et le capital est soldé à la fin.</p>':''}${R.W.map(w=>`<p class="err" style="margin:0 0 8px">${esc(empW(w))}</p>`).join('')}${E.ocr?'<p class="note">Document photographié : comparez les montants avec l’original.</p>':''}
+<div class="kpis k3"><div class="kpi"><span>Capital</span><b>${eur(R.cap)}</b></div><div class="kpi"><span>Échéances</span><b>${L.length}</b><small>${L.length&&L[0].d?`du ${fd(L[0].d)} au ${fd(L[L.length-1].d)}`:''}</small></div><div class="kpi"><span>Intérêts sur la durée</span><b>${eur(som('i'))}</b><small>${tx?'Taux annuel d’environ '+String(tx).replace('.',',')+' %':''}</small></div></div>
+${E.M?`<details${R.W.length?' open':''} style="margin:12px 0"><summary class="mu" style="cursor:pointer">Colonnes du tableau</summary><div class="grid" style="margin-top:8px">${sel('k','Capital amorti')}${sel('i','Intérêts')}${sel('a','Assurance')}${sel('t','Montant de l’échéance')}${sel('r','Capital restant dû')}</div><label class="ck" style="margin-top:8px"><input type="checkbox" id="ek-av"${E.av?' checked':''}>Le capital restant dû est indiqué avant l’échéance</label></details>`:''}
+${E.M&&!E.M.rows.every(x=>x.d)?`<div class="grid" style="margin-bottom:12px"><div><label for="em-first">Première échéance</label><input type="date" id="em-first" value="${esc(f.first)}"></div><div><label for="em-per">Périodicité</label><select id="em-per">${[[1,'Mensuelle'],[3,'Trimestrielle'],[6,'Semestrielle'],[12,'Annuelle']].map(([v,t])=>`<option value="${v}"${+f.per===v?' selected':''}>${t}</option>`).join('')}</select></div></div>`:''}
+<div class="grid"><div><label for="em-lib">Nom de l’emprunt</label><input id="em-lib" value="${esc(f.lib)}"></div><div><label for="em-date">Date de déblocage</label><input type="date" id="em-date" value="${esc(f.date)}"></div><div><label for="em-acc">Compte d’emprunt</label><input id="em-acc" list="acs" value="${esc(f.acc||cptOf('164'))}"></div><div><label for="em-bk">Compte de banque</label><input id="em-bk" list="acs" value="${esc(f.bk||cptOf('512'))}"></div><div><label for="em-ai">Compte d’intérêts</label><input id="em-ai" list="acs" value="${esc(f.ai||cptOf('6611'))}"></div><div><label for="em-aa">Compte d’assurance</label><input id="em-aa" list="acs" value="${esc(f.aa||cptOf('616'))}"></div></div>
+<label class="ck" style="margin:12px 0"><input type="checkbox" id="em-deb"${f.deb?' checked':''}>Passer aussi l’écriture de déblocage des fonds (banque au débit, emprunt au crédit)</label>
+<div class="scroll" style="max-height:340px;overflow:auto">${empTab(L)}</div><p class="err" id="emerr" role="alert" style="margin:8px 0"></p><div class="acts"><button type="submit" class="pri"${bl?' disabled':''}>Enregistrer l’emprunt</button><button type="button" data-act="empNo">Annuler</button></div></form>`}
+const empTab=(L,st)=>`<table><thead><tr><th>Échéance</th><th class="n">Montant</th><th class="n">Capital</th><th class="n">Intérêts</th><th class="n">Assurance</th><th class="n">Capital restant dû</th>${st?'<th>Écriture</th>':''}</tr></thead><tbody>${L.map(x=>`<tr><td class="n" style="text-align:left">${fd(x.d)||'—'}</td><td class="n">${eur(x.t)}</td><td class="n">${eur(x.k)}</td><td class="n">${eur(x.i)}</td><td class="n">${x.a?eur(x.a):''}</td><td class="n">${eur(x.r)}</td>${st?`<td><span class="vt">${esc(st(x))}</span></td>`:''}</tr>`).join('')}</tbody></table>`;
+function empSave(){
+  empKeep();const E=ui.emp,R=empRes(),f=E.f,err=t=>{$('#emerr').textContent=t};if(!f.lib)return err('Donnez un nom à l’emprunt.');if(!okDate(f.date))return err('Indiquez la date de déblocage.');if(R.rows.some(x=>!okDate(x.d)))return err('Indiquez la première échéance.');if(f.date>R.rows[0].d)return err('Le déblocage doit précéder la première échéance.');
+  for(const [k,re,t] of [['acc',/^16\d/,'d’emprunt (16)'],['bk',/^5\d\d/,'de banque (51)'],['ai',/^66\d/,'d’intérêts (66)'],['aa',/^6\d\d/,'d’assurance (classe 6)']]){if(!re.test(f[k])||!(AM.has(f[k])||CLAB[f[k]]))return err('Compte '+t+' invalide ou absent du plan : '+(f[k]||'vide')+'.')}
+  if(f.deb&&(f.date<=S.lock||!fyOf(f.date)))return err('Le déblocage du '+fd(f.date)+' est hors des exercices ouverts : décochez l’écriture de déblocage.');
+  for(const k of ['acc','bk','ai','aa'])ensureAcc(f[k],CLAB[f[k]]||'Compte '+f[k]);
+  const l={id:S.loans.reduce((m,x)=>Math.max(m,x.id),0)+1,lib:f.lib.slice(0,60),date:f.date,cap:R.cap,tx:E.tx!=null?E.tx:EMP.taux(R.cap,R.rows),acc:f.acc,bk:f.bk,ai:f.ai,aa:f.aa,rows:R.rows.map(({d,k,i,a,t,r})=>({d,k,i,a,t,r}))};
+  while(S.entries.some(e=>e.src==='emp'+l.id||(e.ech||'').startsWith(l.id+'|')))l.id++;
+  S.loans.push(l);if(f.deb)S.entries.push({id:++S.seq,date:f.date,pd:f.date,j:'BQ',ref:'EMP-'+l.id,lib:'Déblocage '+l.lib,lines:[[l.bk,l.cap,0],[l.acc,0,l.cap]],src:'emp'+l.id});
+  ui.emp=null;ui.empO=l.id;commit('Emprunt « '+l.lib+' » enregistré : '+l.rows.length+' échéances.'+(f.deb?' Déblocage passé au journal.':''))}
+V.emprunts=()=>{
+  if(!EMP)return '<p class="empty">Le module des emprunts n’a pas pu être chargé.</p>';
+  const D=CD(),f=FY(),Vu=empVus(),L=S.loans,tot=L.reduce((s,l)=>s+empCRD(l,D),0),ic=L.reduce((s,l)=>s+icne(l,D),0),be=(l,a,b)=>l.rows.reduce((s,x)=>x.d>a&&(!b||x.d<=b)?s+x.k:s,0),d1=shiftM(D,12),d5=shiftM(D,60),S3=(a,b)=>L.reduce((s,l)=>D<l.date?s:s+be(l,a,b),0);
+  const rows=L.map(l=>{const du=empDus(l,D,Vu),nx=l.rows.find(x=>x.d>D),op=ui.empO===l.id;
+    return `<tr class="g"><td style="min-width:12em">${esc(l.lib)}<span class="al"><span class="acc">${esc(l.acc)}</span> · ${eur(l.cap)} le ${fd(l.date)}${l.tx?' · '+String(l.tx).replace('.',',')+' %':''}</span></td><td>${nx?`${fd(nx.d)}<span class="al">${eur(nx.t)}</span>`:'Terminé'}</td><td class="n">${eur(empCRD(l,D))}</td><td class="n">${eur(icne(l,D))}</td><td><div class="acts">${du.length?`<button type="button" class="sm pri" data-act="empPass" data-id="${l.id}">Passer ${du.length} échéance${du.length>1?'s':''} jusqu’au ${fd(D)}</button>`:''}<button type="button" class="sm" data-act="empO" data-id="${l.id}" aria-expanded="${op}">Échéancier</button>${ui.del==='l'+l.id?`<button type="button" class="sm dg" data-act="empDelOk" data-id="${l.id}">Confirmer</button>`:`<button type="button" class="sm" data-act="empDel" data-id="${l.id}">Supprimer</button>`}</div></td></tr>${op?`<tr class="sub"><td colspan="5"><div class="acts" style="margin-bottom:8px"><button type="button" class="sm" data-act="empCsv" data-id="${l.id}">Exporter l’échéancier (Excel)</button></div><div style="max-height:420px;overflow:auto">${empTab(l.rows,x=>empFait(l,x,Vu)||(x.d<=S.lock||x.d<S.fy[0].s?'Période validée ou antérieure':x.d<=D?'À passer':'À venir'))}</div></td></tr>`:''}`}).join('');
+  return `<div class="head"><div><h2>${L.length?`Capital restant dû : ${eur(tot)} au ${fd(D)}`:'Emprunts'}</h2><p>Importez le tableau d’amortissement de la banque, l’échéancier et les écritures en découlent.</p></div></div>
+${L.length?cutBar('Situation au')+`<div class="kpis k4"><div class="kpi"><span>À moins d’un an</span><b>${eur(S3(D,d1))}</b></div><div class="kpi"><span>De un à cinq ans</span><b>${eur(S3(d1,d5))}</b></div><div class="kpi"><span>À plus de cinq ans</span><b>${eur(S3(d5))}</b></div><div class="kpi"><span>Intérêts courus</span><b>${eur(ic)}</b><small>Repris dans le cut-off</small></div></div>
+<div class="panel"><h3>Emprunts en cours</h3><div class="scroll"><table><thead><tr><th>Emprunt</th><th>Prochaine échéance</th><th class="n">Capital restant dû</th><th class="n">Intérêts courus</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Si vous importez vos relevés bancaires, laissez-les passer les échéances : la mensualité y est reconnue et répartie entre capital, intérêts et assurance.</p></div>`:''}
+${ui.emp?empReview():`<div class="cols"><div class="panel" id="empz"><h3>Importer le tableau de la banque</h3><label class="btn pri" for="empf" role="button" tabindex="0">Choisir le fichier</label><input type="file" id="empf" style="display:none" accept=".pdf,application/pdf,.xlsx,.xlsm,.csv,.txt,.tsv,image/*"><p class="note">Ou glissez-le ici. PDF, Excel (.xlsx), CSV ou photo. Le fichier est lu sur cet appareil, puis chaque ligne est vérifiée par le calcul.</p><p class="note" id="emst" role="status" style="margin:6px 0 0"></p>${ui.empErr?`<p class="err" role="alert">${esc(ui.empErr)}</p>`:''}</div>
+<form class="panel" id="emc"><h3>Ou calculer l’échéancier</h3><div class="grid"><div><label for="ec-cap">Capital (€)</label><input id="ec-cap" class="n" inputmode="decimal" placeholder="50 000,00"></div><div><label for="ec-tx">Taux annuel (%)</label><input id="ec-tx" class="n" inputmode="decimal" placeholder="3,60"></div><div><label for="ec-n">Nombre d’échéances</label><input id="ec-n" type="number" min="1" max="600" value="60"></div><div><label for="ec-per">Périodicité</label><select id="ec-per"><option value="1">Mensuelle</option><option value="3">Trimestrielle</option><option value="6">Semestrielle</option><option value="12">Annuelle</option></select></div><div><label for="ec-first">Première échéance</label><input type="date" id="ec-first"></div><div><label for="ec-type">Remboursement</label><select id="ec-type"><option value="C">Échéance constante</option><option value="K">Capital constant</option><option value="F">Capital en fin de prêt</option></select></div><div><label for="ec-ass">Assurance par échéance (€)</label><input id="ec-ass" class="n" inputmode="decimal" placeholder="0,00"></div></div><p class="err" id="ecerr" role="alert" style="margin:8px 0"></p><button type="submit">Calculer</button></form></div>`}`};
+
 V.etats=()=>{
-  const m=totals(inY),L=f=>[...m].filter(([a])=>f(a)).sort((x,y)=>x[0]<y[0]?-1:1);
+  const D=CD(),m=totals(e=>inY(e)&&e.date<=D),L=f=>[...m].filter(([a])=>f(a)).sort((x,y)=>x[0]<y[0]?-1:1);
   const P=L(a=>a[0]==='7').map(([a,v])=>[a,v.c-v.d]),Ch=L(a=>a[0]==='6').map(([a,v])=>[a,v.d-v.c]);
   const tp=P.reduce((s,x)=>s+x[1],0),tc=Ch.reduce((s,x)=>s+x[1],0),res=tp-tc,A=[],Pa=[];
   for(const [a,v] of L(a=>'12345'.includes(a[0]))){const s=v.d-v.c;if(!s)continue;if(a[0]==='1')Pa.push([a,-s]);else if(a[0]==='2'||a[0]==='3'||s>0)A.push([a,s]);else Pa.push([a,-s])}
@@ -745,7 +896,8 @@ V.etats=()=>{
   const ta=A.reduce((s,x)=>s+x[1],0),tpa=Pa.reduce((s,x)=>s+x[x.length-1],0);
   const tb=(rows,t,lt)=>`<table><tbody>${rows.map(r=>`<tr><td class="acc">${esc(r[0])}</td><td>${esc(r.length>2?r[1]:lab(r[0]))}</td><td class="n">${eur(r[r.length-1])}</td></tr>`).join('')||'<tr><td colspan="3" class="mu">Aucun montant</td></tr>'}<tr class="tot"><td colspan="2">${lt}</td><td class="n">${eur(t)}</td></tr></tbody></table>`;
   const col=-sp(m,'4457'),ded=sp(m,'4456'),cf=FY(),nf=fyNext(cf),nd=nf?nf.s:addD(cf.e,1),ny=nf?fyLab(nf):fyLab0({s:nd,e:endAfter(nd,12)}),an=S.entries.find(e=>e.src==='an'+nd);
-  return `<div class="head"><div><h2>${res>=0?'Bénéfice':'Perte'} de ${eur(Math.abs(res))}, bilan de ${eur(ta)}</h2><p>États simplifiés de l’exercice ${esc(YL())} (du ${fd(cf.s)} au ${fd(cf.e)}), avant écritures d’inventaire autres que les amortissements (stocks, provisions, charges constatées d’avance).</p></div></div>
+  return `<div class="head"><div><h2>${res>=0?'Bénéfice':'Perte'} de ${eur(Math.abs(res))}, bilan de ${eur(ta)}</h2><p>${D===cf.e?`États simplifiés de l’exercice ${esc(YL())}`:'Situation intermédiaire'} (du ${fd(cf.s)} au ${fd(D)}). Les stocks et provisions restent à saisir à la main.</p></div></div>
+${cutBar('Situation arrêtée au')}${cutTodo(D)?`<div class="flash">Des écritures d’arrêté au ${fd(D)} ne sont pas comptabilisées. <a class="btn sm" href="#cutoff">Voir le cut-off</a></div>`:''}
 <div class="cols" style="margin-top:0"><div class="panel"><h3>Compte de résultat</h3><div class="scroll"><p class="note" style="margin:0">Produits</p>${tb(P,tp,'Total des produits')}<p class="note" style="margin:16px 0 0">Charges</p>${tb(Ch,tc,'Total des charges')}<table><tbody><tr class="tot"><td>Résultat net</td><td class="n ${res>=0?'ok':'bad'}">${eur(res)}</td></tr></tbody></table></div></div>
 <div class="panel"><h3>Bilan</h3><div class="scroll"><p class="note" style="margin:0">Actif (amortissements en déduction)</p>${tb(A,ta,'Total actif')}<p class="note" style="margin:16px 0 0">Passif</p>${tb(Pa,tpa,'Total passif')}</div><p class="${ta===tpa?'ok':'bad'} note">${ta===tpa?'Actif et passif sont égaux.':'Écart actif / passif : '+eur(Math.abs(ta-tpa))}</p></div></div>
 <div class="cols"><div class="panel"><h3>TVA de l’exercice</h3><div class="kpis k3" style="margin:0"><div class="kpi"><span>Collectée restant due</span><b>${eur(col)}</b></div><div class="kpi"><span>Déductible non imputée</span><b>${eur(ded)}</b></div><div class="kpi"><span>${col-ded>=0?'À reverser':'Crédit de TVA'}</span><b>${eur(Math.abs(col-ded))}</b></div></div></div>
@@ -805,6 +957,7 @@ V.exercices=()=>{
     if(ui.fyClose===f.e){const k=closeInfo(f),nf=k.nf,nd=nf?nf.s:addD(f.e,1);
       h+=`<tr class="sub"><td colspan="8"><h3 style="margin:4px 0 8px">Clôturer l’exercice ${esc(fyLab(f))}</h3><ul class="chk">${k.block?`<li class="no">${esc(k.block)}</li>`:''}
 <li class="${k.ds.todo?'warn':''}">Dotations aux amortissements : ${esc(k.ds.txt.toLowerCase())}${k.ds.todo?' : comptabilisez-les d’abord dans Immobilisations':''}</li>
+<li class="${k.ct?'warn':''}">${k.ct?'Cut-off (charges et produits d’avance, factures non parvenues, intérêts courus) à comptabiliser dans Cut-off et arrêtés':'Cut-off : rien à comptabiliser'}</li>
 <li class="${k.nv?'warn':''}">${k.nv?k.nv+' écriture'+(k.nv>1?'s':'')+' en brouillard ser'+(k.nv>1?'ont':'a')+' validée'+(k.nv>1?'s':'')+' définitivement':'Toutes les écritures sont validées'}</li>
 <li>${nf?'À-nouveaux reportés au '+fd(nd)+' dans l’exercice '+esc(fyLab(nf)):'L’exercice suivant sera créé du '+fd(nd)+' au '+fd(endAfter(nd,12))+', avec les à-nouveaux'}</li>
 <li class="warn">Opération irréversible : plus aucune écriture ne pourra être ajoutée ou modifiée jusqu’au ${fd(f.e)}</li></ul>
@@ -1122,7 +1275,7 @@ function invDraft(k){
   const L=achat?[{a:acc,d:amt(ht),c:''},...(f.tva?[{a:tv,d:amt(f.tva),c:''}]:[]),{a:ta,d:'',c:amt(f.ttc)}]:[{a:ta,d:amt(f.ttc),c:''},{a:acc,d:'',c:amt(ht)},...(f.tva?[{a:tv,d:'',c:amt(f.tva)}]:[])];
   let RL=null;if(f.ia&&RB){const x=RB.lignes(f,k.type,{acc});if(x)RL=x.map(([a,d,c])=>{let n=a;if(a!==acc)n=a==='401'&&/^40[1-3]/.test(ta)||a==='411'&&/^41/.test(ta)?ta:rbCpt(a);return {a:n,d:d?inp(d):'',c:c?inp(c):''}})}
   const okD=f.date&&f.date>S.lock&&fyOf(f.date);k.acc=acc;k.src=src;k.dateOut=f.date&&!okD;
-  return {date:okD?f.date:blank().date,pd:f.date||'',j:m&&m.j&&S.journals[m.j]?m.j:(achat?'AC':'VT'),ref:f.num||'',lib:((f.name||(achat?'Fournisseur':'Client'))+(f.num?(f.ia&&f.ia.avoir?' - Avoir ':' - Facture ')+f.num:'')).slice(0,80),lines:RL||L,pj:[k.meta]};
+  return {date:okD?f.date:blank().date,pd:f.date||'',pa:f.ia&&f.ia.per?f.ia.per[0]:'',pb:f.ia&&f.ia.per?f.ia.per[1]:'',j:m&&m.j&&S.journals[m.j]?m.j:(achat?'AC':'VT'),ref:f.num||'',lib:((f.name||(achat?'Fournisseur':'Client'))+(f.num?(f.ia&&f.ia.avoir?' - Avoir ':' - Facture ')+f.num:'')).slice(0,80),lines:RL||L,pj:[k.meta]};
 }
 /* Déjà saisie ? même numéro de facture, même montant TTC, dans les écritures ou plus haut dans la liste */
 const invSame=(k,x)=>x.f&&x.f.num&&FX.norm(x.f.num)===FX.norm(k.f.num)&&x.f.ttc===k.f.ttc;
@@ -1138,7 +1291,7 @@ function invSaveAll(){
   const Q=invQ(),done=[];let skip=0;
   for(const k of Q.filter(k=>!invMiss(k).length)){const d=invDraft(k),L=d.lines.map(l=>[l.a.trim(),toC(l.d),toC(l.c)]).filter(l=>l[1]||l[2]);
     const D=L.reduce((s,l)=>s+l[1],0),C=L.reduce((s,l)=>s+l[2],0);if(L.length<2||D!==C||!D||L.some(l=>!AM.has(l[0]))||!fyOf(d.date)||d.date<=S.lock){skip++;continue}
-    const e={id:++S.seq,date:d.date,pd:d.pd||d.date,j:d.j,ref:d.ref,lib:d.lib,lines:L,pj:[k.meta]};S.entries.push(e);invLearn(e,k);done.push(k)}
+    const e={id:++S.seq,date:d.date,pd:d.pd||d.date,j:d.j,ref:d.ref,lib:d.lib,lines:L,...(d.pa&&d.pb?{per:[d.pa,d.pb]}:{}),pj:[k.meta]};S.entries.push(e);invLearn(e,k);done.push(k)}
   if(!done.length)return;ui.invQL=Q.filter(k=>!done.includes(k));if(ui.inv&&done.includes(ui.inv)){ui.inv=null;ui.draft=blank();invNext()}invQKeep();
   const n=done.length,ttc=done.reduce((s,k)=>s+k.f.ttc,0);commit(n+' facture'+(n>1?'s':'')+' enregistrée'+(n>1?'s':'')+' au brouillard ('+eur(ttc)+'), justificatifs joints. Elles restent modifiables depuis le Journal.'+(skip?' '+skip+' non enregistrée'+(skip>1?'s':'')+' : à traiter une par une.':''));pjSyncSoon();
 }
@@ -1270,7 +1423,7 @@ const ACT={
     const tva=k==='e'||k==='p'?0:Math.round(m*t/100),ttc=m+tva,X=(a,d,c)=>({a,d:inp(d),c:inp(c)});
     const L={v:[X('411',ttc,0),X(acc,0,m),...(tva?[X('44571',0,tva)]:[])],a:[X(acc,m,0),...(tva?[X('44566',tva,0)]:[]),X('401',0,ttc)],d:[X(acc,m,0),...(tva?[X('44566',tva,0)]:[]),X('512',0,ttc)],e:[X('512',m,0),X('411',0,m)],p:[X('401',m,0),X('512',0,m)]}[k];
     Object.assign(ui.draft,{j:o[1],lines:L,lib:ui.draft.lib||o[0]});render()},
-  edit(b){const e=S.entries.find(x=>x.id===+b.dataset.id);if(!e||e.num)return;ui.draft={date:e.date,pd:e.pd||'',j:e.j,ref:e.ref,lib:e.lib,lines:e.lines.map(([a,d,c])=>({a,d:inp(d),c:inp(c)})),pj:(e.pj||[]).map(p=>({...p}))};ui.edit=e.id;ui.inv=null;go('saisie')},
+  edit(b){const e=S.entries.find(x=>x.id===+b.dataset.id);if(!e||e.num)return;ui.draft={date:e.date,pd:e.pd||'',pa:e.per?e.per[0]:'',pb:e.per?e.per[1]:'',j:e.j,ref:e.ref,lib:e.lib,lines:e.lines.map(([a,d,c])=>({a,d:inp(d),c:inp(c)})),pj:(e.pj||[]).map(p=>({...p}))};ui.edit=e.id;ui.inv=null;go('saisie')},
   del(b){ui.del=+b.dataset.id;$('#jb').innerHTML=jRows()},
   delOk(b){const i=S.entries.findIndex(x=>x.id===+b.dataset.id);if(i<0||S.entries[i].num)return;const prev=S.trash;S.trash=S.entries.splice(i,1)[0];ui.del=null;commit('');if(prev)(prev.pj||[]).forEach(pjForget)},
   restore(){if(!S.trash||S.trash.date<=S.lock)return;S.entries.push(S.trash);S.trash=null;commit('Écriture restaurée.')},
@@ -1315,17 +1468,29 @@ const ACT={
   pjClose(){ui.pjv=null;render()},pjCloseBg(b,ev){if(ev&&ev.target===b){ui.pjv=null;render()}},
   pjRm(b){const d=ui.draft;if(!d||!d.pj)return;const p=d.pj.splice(+b.dataset.i,1)[0];if(ui.inv&&p&&p.id===ui.inv.id){ui.invQL=invQ().filter(x=>x!==ui.inv);invQKeep();ui.inv=null}render();if(p&&!ui.edit)pjForget(p)},
   pjAdd(b){ui.pjFor=+b.dataset.id;const i=$('#pja');if(i)i.click()},
-  dot(){const e=bookDot(S.year);if(e){ui.flash=e;render()}else commit('Dotations aux amortissements '+YL()+' comptabilisées au '+fd(S.year)+' (journal OD).')},
+  dot(){const D=CD(),e=bookDot(D);if(e){ui.flash=e;render()}else commit('Dotations aux amortissements comptabilisées au '+fd(D)+' (journal OD).')},
   plan(b){ui.openA=ui.openA===+b.dataset.id?null:+b.dataset.id;render()},
   cesOpen(b){ui.ces=+b.dataset.id;render()},cesNo(){ui.ces=null;render()},
-  uncede(b){const a=byId(b);if(!a)return;const e=S.entries.find(x=>x.src==='ces'+a.id);if(e&&e.num)return;S.entries=S.entries.filter(x=>x.src!=='ces'+a.id);a.out=null;commit('Sortie annulée : l’écriture de cession a été supprimée.')},
+  uncede(b){const a=byId(b);if(!a)return;const e=S.entries.find(x=>x.src==='ces'+a.id);if(e&&e.num)return;S.entries=S.entries.filter(x=>x.src!=='ces'+a.id);const d0=a.out.date;a.out=null;dotRedo(addD(d0,-1));commit('Sortie annulée : l’écriture de cession a été supprimée.')},
   delA(b){ui.del='a'+b.dataset.id;render()},
-  delAOk(b){const a=byId(b);if(!a)return;if(S.entries.some(x=>x.src==='ces'+a.id&&x.num))return;S.entries=S.entries.filter(x=>x.src!=='ces'+a.id);S.assets=S.assets.filter(x=>x!==a);ui.del=null;commit('Immobilisation retirée du registre. L’écriture d’achat éventuelle reste au journal ; mettez à jour les dotations.')},
+  delAOk(b){const a=byId(b);if(!a)return;if(S.entries.some(x=>x.src==='ces'+a.id&&x.num))return;S.entries=S.entries.filter(x=>x.src!=='ces'+a.id);S.assets=S.assets.filter(x=>x!==a);ui.del=null;{const f=FY();dotRedo(f.s)}commit('Immobilisation retirée du registre. L’écriture d’achat éventuelle reste au journal ; mettez à jour les dotations.')},
   an(){const e=genAN(S.year);if(e){ui.flash=e;render()}else commit('À-nouveaux générés au '+fd(fyNext(FY()).s)+' dans le journal AN.')},
   fec(){const k=fecChecks(S.year);if(!k.ok)return;dlFile(S.siren+'FEC'+ymd(S.year)+'.txt',iso15(fecText(k.V)),'text/plain;charset=iso-8859-15')},
   fecNo(){ui.fec=null;render()},
   fecImp(){const F=ui.fec;let n=0;for(const [a,l] of F.acc)ensureAcc(a,l);for(const e of F.E)for(const l of e.lines)if(!AM.has(l[0]))ensureAcc(l[0],'Compte '+l[0]);for(const [j,l] of F.jr)if(!S.journals[j])S.journals[j]=l;
     for(const e of F.E){if(e.date<=S.lock||!fyOf(e.date))continue;if(!S.journals[e.j])S.journals[e.j]=e.j;S.entries.push({...e,id:++S.seq});n++}ui.fec=null;S.sample=false;commit(n+' écritures importées en brouillard depuis le FEC.')},
+  cutD(b){ui.cut=b.dataset.d;render()},
+  cutBook(){const D=CD(),m=[];let e=bookCut(D,ui.cutX!==false);if(e)m.push(e);if(!e&&dotState(D).todo&&(e=bookDot(D)))m.push(e);commit(m.join(' ')||'Arrêté au '+fd(D)+' comptabilisé au journal OD, en brouillard.'+(ui.cutX!==false?' Le cut-off est extourné au '+fd(addD(D,1))+'.':''))},
+  cutDel(b){S.cuts=S.cuts.filter(c=>c.id!==+b.dataset.id);commit('Ligne supprimée. Si l’arrêté était déjà comptabilisé, mettez-le à jour.')},
+  perSet(b){const e=S.entries.find(x=>x.id===+b.dataset.id);if(!e)return;const p=b.dataset.a||$('#pa'+e.id).value,q=b.dataset.b||$('#pb'+e.id).value,x=!p&&!q?'Indiquez le début et la fin de la période.':perBad(p,q);if(x){$('#pererr').textContent=x;return}e.per=[p,q];commit('Période enregistrée pour « '+e.lib+' ».')},
+  perNo(b){const e=S.entries.find(x=>x.id===+b.dataset.id);if(e){e.perNo=true;commit('')}},
+  perDel(b){const e=S.entries.find(x=>x.id===+b.dataset.id);if(e){delete e.per;commit('Période retirée. Si l’arrêté était déjà comptabilisé, mettez-le à jour.')}},
+  empNo(){ui.emp=null;render()},
+  empO(b){ui.empO=ui.empO===+b.dataset.id?null:+b.dataset.id;render()},
+  empDel(b){ui.del='l'+b.dataset.id;render()},
+  empDelOk(b){S.loans=S.loans.filter(l=>l.id!==+b.dataset.id);ui.del=null;commit('Emprunt supprimé. Les écritures déjà passées restent au journal.')},
+  empPass(b){const l=S.loans.find(l=>l.id===+b.dataset.id);if(!l)return;const D=CD(),L=empDus(l,D);for(const x of L)S.entries.push({id:++S.seq,date:x.d,pd:x.d,j:'BQ',ref:'ECH-'+l.id+'-'+(l.rows.indexOf(x)+1),lib:('Échéance '+l.lib).slice(0,80),lines:[...empL(l,x),[l.bk,0,x.t]],src:'ech',ech:empK(l,x)});commit(L.length+' échéance'+(L.length>1?'s':'')+' passée'+(L.length>1?'s':'')+' en brouillard, journal BQ.')},
+  empCsv(b){const l=S.loans.find(l=>l.id===+b.dataset.id);if(!l)return;const n=v=>(v/100).toFixed(2).replace('.',',');dlFile('echeancier-'+l.id+'.csv','\ufeff'+['N°;Échéance;Montant;Capital;Intérêts;Assurance;Capital restant dû',...l.rows.map((x,i)=>[i+1,fd(x.d),n(x.t),n(x.k),n(x.i),n(x.a),n(x.r)].join(';'))].join('\r\n'),'text/csv;charset=utf-8')},
   menuMin(){MN=!MN;try{localStorage.setItem('compta-menu-min',MN?'1':'0')}catch(e){}$('.app').classList.toggle('mini',MN);$(MN?'.mbar button':'.side .min').focus();dispatchEvent(new Event('resize'))},
   menu(b){if(matchMedia('(min-width:901px)').matches)return ACT.menuMin();const o=$('.app').classList.toggle('open');b.setAttribute('aria-expanded',o);b.textContent=o?'Fermer':'Menu';document.body.style.overflow=o?'hidden':''},
   menuGrp(b){const g=b.dataset.g,o=!MO.includes(g);MO=o?[...MO,g]:MO.filter(x=>x!==g);moKeep();b.setAttribute('aria-expanded',o);$('#'+b.getAttribute('aria-controls')).hidden=!o},
@@ -1339,7 +1504,7 @@ const ACT={
   relImp(){const it=bkCur();if(!it)return;const acc=bkAcc(it),P=bkPlan(it),on=P.filter(r=>r.on);if(!acc||!on.length)return;
     const lot=it.id+'-'+(S.seq+1),pre={};for(const e of S.entries){const m=/^(REL-\d{6})-(\d+)$/.exec(e.ref);if(m)pre[m[1]]=Math.max(pre[m[1]]||0,+m[2])}
     for(const r of on){const o=r.o,v=Math.abs(o.a),k='REL-'+ymd(o.d).slice(2);ensureAcc(r.a,r.lab);pre[k]=(pre[k]||0)+1;
-      S.entries.push({id:++S.seq,date:o.d,pd:o.d,j:'BQ',ref:k+'-'+pre[k],lib:o.l.slice(0,80),lines:o.a>0?[[acc,v,0],[r.a,0,v]]:[[r.a,v,0],[acc,0,v]],src:'rel',lot,...(r.fac?{pay:r.fac.id}:{})})}
+      S.entries.push({id:++S.seq,date:o.d,pd:o.d,j:'BQ',ref:k+'-'+pre[k],lib:o.l.slice(0,80),lines:o.a>0?[[acc,v,0],[r.a,0,v]]:[...(r.ech?empL(r.ech.l,r.ech.x):[[r.a,v,0]]),[acc,0,v]],src:'rel',lot,...(r.ech?{ech:r.ech.k}:{}),...(r.fac?{pay:r.fac.id}:{})})}
     if(it.cpt){S.banques=S.banques.filter(b=>!REL.meme(b,it.cpt));S.banques.push({...it.cpt,acc})}
     S.relL={lot,file:it.file};
     /* Restent en attente : les opérations décochées à la main et celles hors exercice */
@@ -1369,7 +1534,7 @@ const ACT={
   syRemote(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;adopt(c);ui.flash='Version en ligne chargée.';render()},
   syLocal(){const c=sy.conflict||sy.first;sy.conflict=sy.first=null;SY.sha=c.sha;SY.dirty=true;syKeep();push();ui.flash='Version de cet appareil envoyée en ligne.';render()},
   clear(){ui.clr=true;render()},clearNo(){ui.clr=false;render()},
-  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.robot.ex=[];S.relL=null;S.entries=[];S.assets=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
+  clearOk(){if(FX)FX.all().then(L=>L.filter(r=>r.dossier===DOS.cur).forEach(r=>FX.del(r.id))).catch(()=>{});S.tiers=[];S.robot.ex=[];S.relL=null;S.entries=[];S.assets=[];S.cuts=[];S.loans=[];S.lock='';S.sample=false;S.trash=null;S.fy.forEach(f=>f.closed=false);ui.clr=false;commit('Toutes les données ont été effacées.')}
 };
 function submitEntry(){
   const d=ui.draft,err=t=>{$('#err').textContent=t};
@@ -1377,6 +1542,7 @@ function submitEntry(){
   if(d.date<=S.lock)return err('Période validée jusqu’au '+fd(S.lock)+' : choisissez une date postérieure.');
   const ef=fyOf(d.date);if(!ef)return err('Aucun exercice ne couvre le '+fd(d.date)+' : créez-le dans la rubrique Exercices et balances.');
   if(!d.lib.trim())return err('Indiquez un libellé.');
+  {const x=perBad(d.pa,d.pb);if(x)return err(x)}
   const L=[];
   for(const l of d.lines){const a=l.a.trim(),dd=toC(l.d),cc=toC(l.c);if(!a&&!dd&&!cc)continue;
     if(!AM.has(a))return err(a?`Compte « ${a} » absent du plan : indiquez son intitulé sous le numéro puis « Créer le compte ».`:'Compte manquant sur une ligne.');
@@ -1388,7 +1554,7 @@ function submitEntry(){
   const old=ui.edit&&S.entries.find(x=>x.id===ui.edit);if(old&&old.num)return err('Cette écriture a été validée entre-temps.');
   {const cnt=useCount(),keep=S.keepShort||[],hit=[...new Set(L.map(l=>l[0]))].filter(a=>!keep.includes(a)).map(a=>[a,detailed(a,cnt)]).find(x=>x[1].length);
     if(hit){const [a,c]=hit;$('#err').innerHTML=`Le compte <b>${esc(a)}</b> est un compte général, alors que ${c.length>1?'les comptes détaillés':'le compte détaillé'} ${c.map(b=>`<b>${esc(b)}</b> (${esc(lab(b))})`).join(', ')} ${c.length>1?'sont utilisés':'est utilisé'} dans vos écritures. <span class="acts" style="display:inline-flex;margin-top:6px">${c.map(b=>`<button type="button" class="sm pri" data-act="shortFix" data-a="${esc(a)}" data-b="${esc(b)}">Utiliser ${esc(b)}</button>`).join('')}<button type="button" class="sm" data-act="shortKeep" data-a="${esc(a)}">Garder ${esc(a)}</button></span>`;return}}
-  const e={id:ui.edit||++S.seq,date:d.date,pd:okDate(d.pd)?d.pd:d.date,j:d.j,ref:d.ref.trim(),lib:d.lib.trim(),lines:L,pj:d.pj&&d.pj.length?d.pj.map(p=>{if(old){const o=(old.pj||[]).find(x=>x.id===p.id);if(o)return o}return p}):undefined};
+  const e={id:ui.edit||++S.seq,date:d.date,pd:okDate(d.pd)?d.pd:d.date,j:d.j,ref:d.ref.trim(),lib:d.lib.trim(),lines:L,per:d.pa&&d.pb?[d.pa,d.pb]:undefined,pj:d.pj&&d.pj.length?d.pj.map(p=>{if(old){const o=(old.pj||[]).find(x=>x.id===p.id);if(o)return o}return p}):undefined};
   const gone=old?(old.pj||[]).filter(p=>!(d.pj||[]).some(x=>x.id===p.id)):[];
   const fromInv=ui.inv&&(d.pj||[]).some(p=>p.id===ui.inv.id);if(fromInv){invLearn(e,ui.inv);ui.invQL=invQ().filter(x=>x!==ui.inv);invQKeep()}ui.inv=null;
   if(old)Object.assign(old,e);else S.entries.push(e);
@@ -1414,10 +1580,11 @@ function submitAsset(){
 
 root.addEventListener('click',e=>{if(e.target.closest('.side a')){document.body.style.overflow='';const m=$('.app.open');if(m){m.classList.remove('open');const k=$('.mbar button');k.textContent='Menu';k.setAttribute('aria-expanded','false')}}const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b,e)});
 root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.nal!=null){e.preventDefault();ACT.accNew({dataset:{li:e.target.dataset.nal}});return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn[for]')){e.preventDefault();$('#'+e.target.htmlFor)?.click()}else if(e.key==='Escape'&&$('.app.open')){const k=$('.mbar button');ACT.menu(k);k.focus()}else if(e.key==='Escape'&&ui.pjv){ui.pjv=null;render()}});
-root.addEventListener('dragover',e=>{const z=e.target.closest('#invz,#relz');if(z){e.preventDefault();z.classList.add('drag')}});
-root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz,#relz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
-root.addEventListener('drop',e=>{const z=e.target.closest('#invz,#relz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)(z.id==='relz'?bkFiles:invFiles)(f)});
+root.addEventListener('dragover',e=>{const z=e.target.closest('#invz,#relz,#empz');if(z){e.preventDefault();z.classList.add('drag')}});
+root.addEventListener('dragleave',e=>{const z=e.target.closest('#invz,#relz,#empz');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
+root.addEventListener('drop',e=>{const z=e.target.closest('#invz,#relz,#empz');if(!z)return;e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)(z.id==='empz'?empFile:z.id==='relz'?bkFiles:invFiles)(f)});
 root.addEventListener('input',e=>{const t=e.target;
+  if(t.closest('#ef')){const h=$('#perh');if(h)setTimeout(()=>h.textContent=perHint(ui.draft||{}),0)}
   if(t.dataset.f){ui.draft[t.dataset.f]=t.value;if(t.dataset.f==='date'&&ui.inv)ui.inv.dateSet=true;invChkUI()}
   else if(t.dataset.li!=null){const l=ui.draft.lines[+t.dataset.li];if(!l)return;l[t.dataset.k]=t.value;if(t.dataset.k==='a'){l.nl=null;const s=$('#al'+t.dataset.li);if(s)s.innerHTML=accHint(l,+t.dataset.li)}totalsUI();invChkUI()}
   else if(t.dataset.nal!=null){const l=ui.draft&&ui.draft.lines[+t.dataset.nal];if(l)l.nl=t.value}
@@ -1433,6 +1600,13 @@ root.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='pja'&&t.files[0]){const f=t.files[0];t.value='';const e=S.entries.find(x=>x.id===ui.pjFor);if(!e)return;try{const r=await pjStore(f);e.pj=[...(e.pj||[]),pjMeta(r)];commit('Justificatif joint à l’écriture « '+e.lib+' ».');pjSyncSoon()}catch(er){ui.flash='Justificatif non joint : '+(er.message||er)+'.';render()}}
   else if(t.id==='cl-bal'||t.id==='cl-ecr'){cl()[t.id.slice(3)]=t.checked;$('#cl-v').value=clText(false)}
   else if(t.id==='rb-fr'){S.robot.franchise=t.checked;save()}
+  else if(t.id==='cutd'){const g=okDate(t.value)&&fyOf(t.value);if(g){if(g.e!==S.year){S.year=g.e;ui.draft=null}ui.cut=t.value;commit('')}else{ui.flash=t.value?'Aucun exercice ne couvre cette date.':'';render()}}
+  else if(t.id==='cutx'){ui.cutX=t.checked}
+  else if(t.id==='ct-t'){ui.cutTy=t.value;const v=$('#ct-v'),o=!!CT[t.value][3];v.disabled=!o;v.value=o?'20':'0'}
+  else if(t.id==='empf'&&t.files.length){const f=[...t.files];t.value='';empFile(f)}
+  else if(t.dataset.emc){empKeep();ui.emp.c[t.dataset.emc]=+t.value;render()}
+  else if(t.id==='ek-av'){empKeep();ui.emp.av=t.checked;render()}
+  else if(t.id==='em-first'||t.id==='em-per'){empKeep();render()}
   else if(t.id==='yr'){S.year=t.value;ui.draft=null;commit('')}
   else if(t.id==='dos'){const v=t.value;if(v==='__new'||v==='__list'){ui.dosNew=v==='__new';t.value=DOS.cur;if(location.hash!=='#dossiers')location.hash='dossiers';else render();setTimeout(()=>$('#dn-n')?.focus(),50)}else dosOpen(v)}
   else if(t.id==='a-t')opChange();
@@ -1463,6 +1637,9 @@ root.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
     if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('#syerr').textContent='Indiquez le dépôt sous la forme compte/nom.';return}if(!tok){$('#syerr').textContent='Collez le jeton d’accès.';return}
     $('#syerr').textContent='Connexion…';syConnect(repo,tok).then(m=>{ui.flash=m;render()}).catch(e=>{SY=null;const el=$('#syerr');if(el)el.textContent=String(e)})}
   else if(f.id==='asf')submitAsset();
+  else if(f.id==='cutf')cutAdd();
+  else if(f.id==='emc')empCalc();
+  else if(f.id==='emf')empSave();
   else if(f.id==='fyf'){const o=S.fy.find(x=>x.e===f.dataset.e),er=o?setFY(o,$('#fy-s').value,$('#fy-e').value):'';if(er){$('#fyerr').textContent=er;return}ui.fyEdit=null;commit('Dates de l’exercice enregistrées.')}
   else if(f.id==='fyn'){const L=S.fy[S.fy.length-1],s0=addD(L.e,1),e0=$('#fyn-e').value,F=[...S.fy,{s:s0,e:e0}],er=fyCheck(F);if(er){$('#fynerr').textContent=er;return}const n=addFY(s0,e0);commit('Exercice '+fyLab(n)+' créé, du '+fd(s0)+' au '+fd(e0)+' ('+fyMonths(n)+' mois).')}
   else if(f.id==='fyp'){const e0=addD(S.fy[0].s,-1),s0=$('#fyp-s').value,F=[{s:s0,e:e0},...S.fy],er=fyCheck(F);if(er){$('#fyperr').textContent=er;return}const n=addFY(s0,e0);commit('Exercice '+fyLab(n)+' créé, du '+fd(s0)+' au '+fd(e0)+'.')}

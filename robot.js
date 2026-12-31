@@ -222,12 +222,12 @@ function analyser(t,ctx){
       else if(th==='6061'&&/carburant|gazole|gasoil|sans plomb|sp ?9[58]|e10/.test(tx))alerte.push('Carburant : TVA déductible à 80 % seulement pour une voiture de tourisme, à 100 % pour un utilitaire');
       else if(th==='2182')alerte.push('Véhicule : TVA non déductible sur une voiture de tourisme')}
     if(th==='6257'&&f.ttc>=0)alerte.push('Repas : notez le nom des convives et le motif sur le justificatif');
-    /* Charge à cheval sur l'exercice suivant */
-    if(ctx.fin&&f.ht&&/^6/.test(th))for(const l of lines){const n=norm(l);if(!/periode|\bdu\b.*\bau\b|abonnement/.test(n))continue;const d=dates(l);if(d.length<2)continue;const [a,b]=[d[0],d[1]].sort(),fi=ctx.fin(f.date||a);if(!fi||b<=fi||a>b)break;const J=z=>Date.parse(z)/864e5,tot=J(b)-J(a)+1,ap=Math.min(tot,J(b)-J(fi));if(tot>400||tot<25)break;
-      alerte.push(`Période du ${fd(a)} au ${fd(b)} : environ ${eur(Math.round(f.ht*ap/tot))} HT concernent l’exercice suivant (charge constatée d’avance, 486, à la clôture)`);break}
     /* Montant inhabituel */
     const h=(ctx.histo||(()=>[]))(f.name||'');if(h.length>=3&&f.ttc!=null){const s=[...h].sort((a,b)=>a-b),med=s[s.length>>1];if(med>0&&f.ttc>med*3)alerte.push(`Montant inhabituel : ${eur(f.ttc)}, contre ${eur(med)} d’ordinaire chez ce fournisseur`)}
   }
+  /* Période de la prestation : sert au cut-off (charges et produits constatés d'avance, factures non parvenues) */
+  {const q=!autre&&/^([67]|$)/.test(ia.acc||'')?periode(lines):null;if(q){ia.per=q;const D=z=>z.split('-').reverse().join('/'),fi=ctx.fin&&f.date?ctx.fin(f.date):'';why.push(`Période lue sur la facture : du ${D(q[0])} au ${D(q[1])}`);
+    if(f.ht&&fi&&q[1]>fi){const J=z=>Date.parse(z)/864e5,tot=J(q[1])-J(q[0])+1,ap=Math.min(tot,J(q[1])-J(fi));alerte.push(`Période du ${D(q[0])} au ${D(q[1])} : environ ${eur(Math.round(f.ht*ap/tot))} HT concernent l’exercice suivant, repris dans la rubrique Cut-off (${f.type==='vente'?'produit constaté d’avance, 487':'charge constatée d’avance, 486'})`)}}}
   if(avoir){why.push('Avoir : écriture inversée');}
   if(autre)alerte.unshift('Ce document semble être '+autre+' : il ne se comptabilise pas');
   if(!x&&(f.ttc==null||f.ht==null||f.tva==null||f.ht+f.tva!==f.ttc||f.notes.some(n=>/calcul|suppos/.test(n))))ia.conf='faible';
@@ -236,6 +236,14 @@ function analyser(t,ctx){
   if(!ia.acc)why.push('Aucun indice sûr sur la nature de l’achat : à vous de choisir le compte, je le retiendrai');
   f.ia=ia;return f;
 }
+const MOP=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+function periode(lines){
+  const fin=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10),p2=n=>String(n).padStart(2,'0');
+  for(const l of lines){const n=norm(l);if(/livraison|valable|validite|offre|paiement|reglement|echeance/.test(n)||!/periode|\bdu\b.*\bau\b|abonnement/.test(n))continue;const d=dates(l);if(d.length<2)continue;const [a,b]=[d[0],d[1]].sort(),t=(Date.parse(b)-Date.parse(a))/864e5+1;if(t>=5&&t<=1100)return [a,b]}
+  for(const l of lines){const n=norm(l);if(!/periode|abonnement|loyer|mois d|trimestre|redevance|forfait/.test(n))continue;
+    let m=/\b([1-4])(?:er|e|eme)? trimestre (20\d\d)\b/.exec(n);if(m){const q=+m[1]*3;return [`${m[2]}-${p2(q-2)}-01`,fin(+m[2],q)]}
+    m=new RegExp('(\\d{1,2}(?:er)? )?\\b('+MOP.join('|')+') (20\\d\\d)\\b').exec(n);if(m&&!m[1]){const k=MOP.indexOf(m[2])+1;return [`${m[3]}-${p2(k)}-01`,fin(+m[3],k)]}}
+  return null}
 /* Lignes de l'écriture, en centimes : [compte, débit, crédit] */
 function lignes(f,type,C){
   const ia=f.ia||{},ac=type==='achat',ht=f.ht!=null?f.ht:f.ttc,tva=f.tva||0,same=type===f.type,o=[];if(f.ttc==null)return null;

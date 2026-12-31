@@ -94,7 +94,8 @@ function cptPdf(t){
   const S=String(t).toUpperCase();let m;const I=/\bFR ?\d\d(?: ?[A-Z0-9]){23}/g;while((m=I.exec(S))){const x=m[0].replace(/\s/g,'');if(mod97(x))return compte(x)}
   if((m=/(?:^|[^\d])(\d{5}) +(\d{5}) +([A-Z0-9]{11}) +(\d{2})(?!\d)/.exec(S)))return compte(m[3],m[1],m[2]);
   if(/^.{0,60}\bCOMPTE\b/.test(S)&&!/CARTE|CLIENT/.test(S))return chercher(t);return null}
-function pdf(doc){
+/* Lignes d'un PDF, montants et dates avec leur position ; sert aussi aux tableaux d'amortissement (emprunts.js) */
+function mise(doc){
   const cw=t=>(t.x1-t.x0)/Math.max(1,t.s.length),tous=doc.pages.flat(),virg=tous.filter(t=>/\d,\d\d\D*$/.test(t.s)).length>=tous.filter(t=>/^[+-]?\d+\.\d\d$/.test(t.s)&&!/^[0-3]?\d\.(0[1-9]|1[0-2])$/.test(t.s)).length;
   const D=virg?',':'\\.',M=virg?'[.\\u00a0\\u202f]?':"[,']?",AM=new RegExp('^([+-]?)(\\d{1,3}(?:'+M+'\\d{3})*|\\d+)'+D+'\\d{2}([-+]?)(?:€|EUR)?$');
   const som=T=>{const o=[];for(let i=0;i<T.length;i++){const s=T[i].s.replace(/[−–]/g,'-').replace(/^[(*]|[)*¨]$/g,'');const m=AM.exec(s);if(!m)continue;let a=i,b=i,neg=m[1]==='-'||m[3]==='-',g=m[2];const w=cw(T[i]);let sg=!!m[1];
@@ -106,6 +107,9 @@ function pdf(doc){
     if(/^\d{1,2}(er)?$/.test(s)&&T[i+1]&&T[i+1].x0-T[i].x1<8){const k=norm(T[i+1].s).replace(/\W/g,'');if(MO[k]){const y=T[i+2]&&/^20\d\d$/.test(T[i+2].s);return parseInt(s)<32?{j:parseInt(s),m:MO[k],y:y?+T[i+2].s:0,n:y?3:2}:null}
       if(/^\d\d$/.test(s)&&/^\d\d$/.test(T[i+1].s)&&+s>0&&+s<32&&+T[i+1].s>0&&+T[i+1].s<13&&T[i+1].x0-T[i].x1<1.6*cw(T[i]))return {j:+s,m:+T[i+1].s,y:0,n:2}}return null};
   const L=[];doc.pages.forEach((P,p)=>{const R=[];for(const t of [...P].sort((a,b)=>a.y-b.y||a.x0-b.x0)){const l=R[R.length-1];if(l&&Math.abs(l.y-t.y)<(doc.how==='ocr'?5:3))l.T.push(t);else R.push({p,y:t.y,T:[t]})}R.forEach(l=>{l.T.sort((a,b)=>a.x0-b.x0);l.t=l.T.map(t=>t.s).join(' ');l.n=norm(l.t);L.push(l)})});
+  return {som,dat,L}}
+function pdf(doc){
+  const {som,dat,L}=mise(doc);
   const tete=l=>{const f=re=>l.T.find(t=>re.test(norm(t.s).replace(/^\W+/,''))),d=f(/^(debits?|retraits?|sorties?|depenses?)\b/),c=f(/^(credits?|versements?|entrees?|recettes?)\b/),m=f(/^montants?\b/),v=f(/^valeur\b/),s=f(/^soldes?\b/),da=f(/^dates?\b/),mots=/libell|nature|operation|valeur|date|descri|intitul/.test(l.n);if(som(l.T).length||l.T.some((t,i)=>i<2&&dat(l.T,i)))return null;
     if(d&&c&&Math.abs(d.x0-c.x0)>25&&(mots||l.T.length<=6))return {d,c,v,s};if(m&&(da||mots)&&l.T.length<=12)return {m,v,s};return null};
   /* Date de référence, pour les opérations imprimées sans année */
@@ -176,5 +180,5 @@ function souvenir(o,ex){
 function lien(o,f){
   const n=norm(o.l).replace(/[^a-z0-9]/g,''),r=norm(f.ref).replace(/[^a-z0-9]/g,'');if(r.length>=4&&(r.match(/\d/g)||[]).length>=3&&n.includes(r))return 3;
   const A=mots(o.l),B=mots(f.lib+' '+(f.nom||''));return B.some(w=>w.length>=4&&A.includes(w))?2:B.some(w=>A.includes(w))?1:0}
-window.Releves={lire,pdf,csvOps,compte,meme,montant,date,mots,type,souvenir,lien};
+window.Releves={lire,pdf,mise,csvOps,compte,meme,montant,date,mots,type,souvenir,lien};
 })();
