@@ -22,6 +22,7 @@ Logiciel de comptabilité en partie double, en une seule page web (HTML, CSS et 
 - **Relances clients** en trois niveaux, avec pénalités et indemnité forfaitaire ; **budget comparé au réel** ; **dossier de révision** compte par compte (`outils.js`)
 - **Échéancier fiscal et social** (`fiscal.js`) : TVA, impôt sur les sociétés, CFE, cotisations, liasse, approbation et dépôt des comptes, avec montants estimés, vue de tous les dossiers et fichier `.ics` pour l'agenda du téléphone
 - **Préparation de la liasse** du régime simplifié : 2065 et cases des 2033-A à E remplies depuis la balance, comptes repris sous chaque case, contrôles, export Excel et PDF. Le logiciel ne télédéclare pas ; 2033-F et G restent à remplir à la main
+- **Assistant de dépôt** (`depot.js`) : CA3, CA12, liasse et CVAE présentées dans l'ordre des formulaires, copie des montants un par un vers impots.gouv.fr, contrôles avant dépôt, suivi des déclarations déposées et alerte si la comptabilité change ensuite. Calcul de la CVAE 2026 et 2027. Rien n'est transmis par le logiciel
 - **Règlements fournisseurs** : factures à payer à cocher, contrôle des IBAN, alerte quand un IBAN change, fichier de virements SEPA (pain.001.001.09 ou .03) à déposer puis valider à la banque. Les IBAN sont enregistrés avec les autres données du dossier
 - **Import de la paie** (bulletins, récapitulatif ou fichier d'écritures) et **notes de frais** (tickets photographiés, barème kilométrique)
 - **Barre de recherche** (Ctrl K) : pages, tiers, comptes, écritures, dossiers
