@@ -279,14 +279,17 @@ function submit(f){
   if(f.id==='tif'){const X=LT()[ui.ts||'C'],t=X.T.find(t=>t.n===ui.tn),n=$('#ti-n').value.trim(),d=$('#ti-d').value.trim();if(!t||!n)return true;for(const k of t.k)G().al[X.side+k]=n;if(n!==t.n)delete G().ti[t.n];G().ti[n]={mail:$('#ti-m').value.trim(),...(/^\d{1,3}$/.test(d)?{dl:+d}:{})};ui.tn=n;c.commit('Fiche enregistrée.');return true}
   if(f.id==='rpf'){const a=$('#rp-a').value,d=$('#rp-d').value,v=$('#rp-s').value;if(!a||!okDate(d)||!/\d/.test(v))return true;releve(a,d,toC(v.replace(/−/g,'-')));c.commit('');return true}
   if(f.id==='isf'){isKeep();c.commit('');return true}
-  if(f.id==='stf'){const y=c.FY(),a=$('#st-a').value,v=$('#st-v').value,er=t=>{$('#sterr').textContent=t;return true};if(!/\d/.test(v))return er('Indiquez la valeur de l’inventaire, 0 si le stock est vide.');if(y.e<=S().lock)return er('Exercice validé : impossible d’ajuster le stock.');
-    const src='stk'+y.e,old=S().entries.find(e=>e.src===src),autre=old?old.lines.filter((_,i)=>{const p=old.lines[i-i%2];return !p[0].startsWith(a)}):[];if(old&&old.num)return er('Ajustement déjà validé.');S().entries=S().entries.filter(e=>e.src!==src);
-    const k=[...c.balA(y.e)].find(([n])=>n.startsWith(a))||[a,0],q=toC(v)-PI.somme(c.balA(y.e),new RegExp('^'+a)),ch={37:'6037',31:'6031',355:'7135'}[a],n=Math.abs(q);c.need(k[0],{37:'Stocks de marchandises',31:'Matières premières',355:'Produits finis'}[a]);c.need(ch,{37:'Variation des stocks de marchandises',31:'Variation des stocks de matières premières',355:'Variation des stocks de produits'}[a]);
-    const L=[...autre,...(q>0?[[k[0],n,0],[ch,0,n]]:q<0?[[k[0],0,n],[ch,n,0]]:[])];if(L.length)c.replaceGen(src,{date:y.e,pd:y.e,j:'OD',ref:'STOCK-'+ymd(y.e),lib:'Ajustement du stock au '+fd(y.e),lines:L});(G().clo[y.e]||(G().clo[y.e]={})).st=1;c.commit(q?'Stock ajusté de '+eur(q)+'.':'Le stock était déjà juste.');return true}
+  if(f.id==='stf'){const v=$('#st-v').value,r=/\d/.test(v)?stock(c.FY(),$('#st-a').value,toC(v)):{er:'Indiquez la valeur de l’inventaire, 0 si le stock est vide.'};if(r.er)$('#sterr').textContent=r.er;else c.commit(r.m);return true}
   return false}
+/* Écriture qui porte le stock d'une nature à la valeur de l'inventaire ; sans effet si l'exercice ou l'ajustement est déjà validé */
+function stock(y,a,v){
+  if(y.e<=S().lock)return {er:'Exercice validé : impossible d’ajuster le stock.'};
+  const src='stk'+y.e,old=S().entries.find(e=>e.src===src),autre=old?old.lines.filter((_,i)=>{const p=old.lines[i-i%2];return !p[0].startsWith(a)}):[];if(old&&old.num)return {er:'Ajustement déjà validé.'};S().entries=S().entries.filter(e=>e.src!==src);
+  const k=[...c.balA(y.e)].find(([n])=>n.startsWith(a))||[a,0],q=v-PI.somme(c.balA(y.e),new RegExp('^'+a)),ch={37:'6037',31:'6031',355:'7135'}[a],n=Math.abs(q);c.need(k[0],{37:'Stocks de marchandises',31:'Matières premières',355:'Produits finis'}[a]);c.need(ch,{37:'Variation des stocks de marchandises',31:'Variation des stocks de matières premières',355:'Variation des stocks de produits'}[a]);
+  const L=[...autre,...(q>0?[[k[0],n,0],[ch,0,n]]:q<0?[[k[0],0,n],[ch,n,0]]:[])];if(L.length)c.replaceGen(src,{date:y.e,pd:y.e,j:'OD',ref:'STOCK-'+ymd(y.e),lib:'Ajustement du stock au '+fd(y.e),lines:L});(G().clo[y.e]||(G().clo[y.e]={})).st=1;return {m:q?'Stock ajusté de '+eur(q)+'.':'Le stock était déjà juste.'}}
 const releve=(a,d,s)=>{G().rap=[...G().rap.filter(r=>r.a!==a||r.d!==d),{a,d,s}].sort((x,y)=>x.d<y.d?-1:1).slice(-120)};
 const defaut=window.Gestion.defaut;
-return {V,ACT:A,change,input,submit,todo,lettres,releve,defaut,recu,revue,LT,tvaCalc,isCalc,perTva,tvaCur,TM};
+return {V,ACT:A,change,input,submit,todo,lettres,releve,defaut,recu,revue,LT,tvaCalc,isCalc,perTva,tvaCur,TM,etapes,stock};
 };
 /* Réglages et suivis d'un dossier, avec leurs valeurs de départ */
-window.Gestion.defaut=g=>{g=g&&typeof g==='object'?g:{};for(const [k,v] of Object.entries({let:[],no:[],al:{},ti:{},dl:30,tva:{r:'T',enc:false},rec:{},ig:{},rap:[],pi:{},clo:{},is:{},rn:{},sim:{},mail:'',rel:{},rt:'',ent:'',bud:{},dr:{},nf:[],ve:[],ec:{},li:{},vir:[],sp:{},dep:{},depc:{}}))if(g[k]==null)g[k]=v;for(const [k,v] of [['ok',{}],['is',{}],['man',[]]])if(g.ec[k]==null)g.ec[k]=v;return g};
+window.Gestion.defaut=g=>{g=g&&typeof g==='object'?g:{};for(const [k,v] of Object.entries({let:[],no:[],al:{},ti:{},dl:30,tva:{r:'T',enc:false},rec:{},ig:{},rap:[],pi:{},clo:{},is:{},rn:{},sim:{},mail:'',rel:{},rt:'',ent:'',bud:{},dr:{},nf:[],ve:[],ec:{},li:{},vir:[],sp:{},dep:{},depc:{},pq:{},qc:{}}))if(g[k]==null)g[k]=v;for(const [k,v] of [['ok',{}],['is',{}],['man',[]]])if(g.ec[k]==null)g.ec[k]=v;return g};

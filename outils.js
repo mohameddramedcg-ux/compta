@@ -224,5 +224,5 @@ function submit(f){
 const todo=()=>{const n=retards().filter(r=>r.pret).length,q=G().nf.filter(x=>!x.e&&x.L.length).length,O=[];if(n)O.push(['relances',pl(n,'client')+' à relancer']);if(q)O.push(['frais',pl(q,'note')+' de frais à comptabiliser']);return O};
 /* Pièces jointes hors écritures : dossiers de révision et notes de frais en cours */
 const porteurs=()=>[...Object.values(G().dr).flatMap(x=>Object.values(x)),...G().nf.flatMap(n=>n.L)].filter(x=>x.pj&&x.pj.length),pjList=x=>x[0]==='d'?(DR()[x.slice(1)]||{}).pj:x[0]==='n'?(G().nf.flatMap(n=>n.L).find(l=>'n'+l.id===x)||{}).pj:null;
-return {V,ACT:A,change,submit,todo,porteurs,pjList,drop:{paz:paFiles,nfz:nfFiles},_t:{interets,lirePaie,lireOD,bareme,chercher,retards,lettre}};
+return {V,ACT:A,change,submit,todo,revL,porteurs,pjList,drop:{paz:paFiles,nfz:nfFiles},_t:{interets,lirePaie,lireOD,bareme,chercher,retards,lettre}};
 };

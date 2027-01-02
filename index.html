@@ -128,6 +128,7 @@ button.dg{color:#ffc0b2;border-color:#8a3a3a}
 @media(prefers-reduced-motion:no-preference){main{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1336px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#pqb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin-bottom:16px;background:var(--pn2);border:1px solid var(--ln);border-left:3px solid var(--yl);border-radius:6px}#pqb>span{flex:1 1 16em;min-width:0}.qcr{border-bottom:1px solid var(--ln);padding:14px 0}.qcr:last-child{border:0}.qcs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px;padding-left:12px;border-left:2px solid var(--ln)}.qcs>p{flex:1 1 100%;margin:0}
 #dpb{position:sticky;top:0;z-index:3}.app.mini #dpb{top:52px}@media(max-width:900px){#dpb{top:52px}}
 @media(max-width:1040px){.cols,.cols.wide{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.k3{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.fig{min-height:250px}.panel{padding:14px}}
@@ -161,6 +162,8 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--bl);
 <script src="outils.js"></script>
 <script src="fiscal.js"></script>
 <script src="depot.js"></script>
+<script src="questionnaire.js"></script>
+<script src="parcours.js"></script>
 <script id="app">
 {
 const $=s=>document.querySelector(s);
@@ -186,7 +189,7 @@ const fyMonths=f=>Math.max(1,Math.round(((Date.parse(f.e)-Date.parse(f.s))/864e5
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const CLS={1:'Classe 1 · Capitaux',2:'Classe 2 · Immobilisations',3:'Classe 3 · Stocks',4:'Classe 4 · Tiers',5:'Classe 5 · Financier',6:'Classe 6 · Charges',7:'Classe 7 · Produits'};
 /* Menu de gauche : rubriques regroupées par catégorie, chaque catégorie s'ouvre et se ferme */
-const MENU=[['',[['tableau','Tableau de bord']]],['Pilotage',[['tresorerie','Trésorerie'],['prevision','Prévision et simulateur'],['budget','Budget et réel'],['sig','Soldes intermédiaires (SIG)'],['financement','CAF et financement'],['rapport','Rapport mensuel']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant'],['repetitives','Écritures répétitives'],['paie','Import de la paie'],['frais','Notes de frais'],['pieces','Pièces à demander']]],['Suivi',[['tiers','Clients et fournisseurs'],['relances','Relances clients'],['virements','Règlements fournisseurs'],['echeancier','Échéancier fiscal et social'],['tva','Déclaration de TVA'],['depot','Assistant de dépôt'],['revision','Réviseur automatique']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cloture','Clôture guidée'],['dossier','Dossier de révision'],['liasse','Liasse fiscale'],['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['cabinet','Vue de tous les dossiers'],['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
+const MENU=[['',[['tableau','Tableau de bord'],['parcours','De la pièce à la liasse']]],['Pilotage',[['tresorerie','Trésorerie'],['prevision','Prévision et simulateur'],['budget','Budget et réel'],['sig','Soldes intermédiaires (SIG)'],['financement','CAF et financement'],['rapport','Rapport mensuel']]],['Saisie',[['saisie','Saisie des écritures'],['banque','Relevés bancaires'],['robot','Robot et assistant'],['repetitives','Écritures répétitives'],['paie','Import de la paie'],['frais','Notes de frais'],['pieces','Pièces à demander'],['questionnaire','Questionnaire client']]],['Suivi',[['tiers','Clients et fournisseurs'],['relances','Relances clients'],['virements','Règlements fournisseurs'],['echeancier','Échéancier fiscal et social'],['tva','Déclaration de TVA'],['depot','Assistant de dépôt'],['revision','Réviseur automatique']]],['Consultation',[['journal','Journal'],['grand-livre','Grand livre'],['balance','Balance']]],['Clôture et états',[['cloture','Clôture guidée'],['dossier','Dossier de révision'],['liasse','Liasse fiscale'],['cutoff','Cut-off et arrêtés'],['immobilisations','Immobilisations'],['emprunts','Emprunts'],['etats','Bilan et résultat'],['comptes','Comptes annuels'],['exercices','Exercices et balances']]],['Gestion',[['cabinet','Vue de tous les dossiers'],['dossiers','Dossiers'],['echanges','Imports et FEC'],['plan','Paramètres']]]];
 const TABS=MENU.flatMap(g=>g[1]),MK='compta-menu';
 let MO=null;try{MO=JSON.parse(localStorage.getItem(MK)||'null')}catch(e){}if(!Array.isArray(MO))MO=['Saisie'];
 let MN=false;try{MN=localStorage.getItem('compta-menu-min')==='1'}catch(e){}/* menu réduit, sur ordinateur */
@@ -626,14 +629,14 @@ function render(){
   AM=new Map(S.accounts);
   const sy0=$('.side')?.scrollTop||0;
   root.innerHTML=`<div class="app${MN?' mini':''}"><nav class="side" id="side" aria-label="Rubriques"><button type="button" class="min" data-act="menuMin"><span aria-hidden="true">«</span>Réduire le menu</button>${menuHTML(tab)}</nav><div><div class="mbar band"><button type="button" data-act="menu" aria-expanded="false" aria-controls="side">Menu</button><b>${TABS.find(t=>t[0]===tab)[1]}</b></div><header class="top band"><div><h1>${esc(S.company)}</h1><p>Dossier <select id="dos" class="inl" aria-label="Dossier">${[...DOS.list].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr')).map(d=>`<option value="${esc(d.id)}"${d.id===DOS.cur?' selected':''}>${esc((d.id===DOS.cur?S.company:d.name)||'Sans nom')}</option>`).join('')}<option value="__new">Nouveau dossier…</option><option value="__list">Gérer les dossiers…</option></select> · exercice <select id="yr" class="inl" aria-label="Exercice">${S.fy.map(f=>`<option value="${esc(f.e)}"${f.e===S.year?' selected':''}>${esc(fyLab(f))}${f.closed?' · clôturé':''}</option>`).join('')}</select></p></div><div class="top-d">${OU?'<button type="button" class="rch" data-act="cmd" title="Rechercher (Ctrl K)"><span aria-hidden="true">⌕</span>Rechercher<kbd aria-hidden="true">Ctrl K</kbd></button>':''}<div class="st" id="st" role="status"></div></div></header>
-<main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main></div></div>
+<main class="band${tab==='saisie'&&splitOn()?' wide':''}">${syBanner()}${PQ?PQ.barre(tab):''}${ui.flash?`<div class="flash" role="status">${esc(ui.flash)}</div>`:''}${V[tab]()}${pjModal()}</main></div></div>
 <datalist id="acs">${S.accounts.map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>
 <datalist id="acs2">${S.accounts.filter(([n])=>n[0]==='2'&&!n.startsWith('28')).map(([n,l])=>`<option value="${esc(n)}">${esc(l)}</option>`).join('')}</datalist>`;
   $('.side').scrollTop=sy0;
   status();if(PI)PI.monter(root,ui.ch);if(tab==='saisie'){totalsUI();invChkUI();invPv()}if(tab==='comptes')CA?.mount();else CA?.unmount();if(ui.pjv)pjFill();
 }
 
-const V={};let GE=null,OU=null,FI=null,DE=null;
+const V={};let GE=null,OU=null,FI=null,DE=null,PQ=null;
 V.comptes=()=>CA?CA.view():'<p class="empty">Le module des comptes annuels n’a pas pu être chargé.</p>';
 function todoList(){
   const nv=S.entries.filter(e=>inY(e)&&!e.num).length,ds=dotState(S.year),cf=FY(),pf=fyPrev(cf),lf=S.fy[S.fy.length-1];
@@ -644,7 +647,7 @@ function todoList(){
   if(today()>=addD(cf.e,-31)&&!cf.closed&&cutTodo(cf.e,1))T.push(['cutoff','Cut-off au '+fd(cf.e)+' à comptabiliser']);
   {const n=S.loans.reduce((s,l)=>s+empDus(l,today()).length,0);if(n)T.push(['emprunts',n+' échéance'+(n>1?'s':'')+' d’emprunt à passer'])}
   {const q=RQ.filter(r=>r.dos===DOS.cur).length;if(q)T.push(['banque',q+' relevé'+(q>1?'s':'')+' bancaire'+(q>1?'s':'')+' à contrôler'])}
-  if(GE)T.push(...GE.todo());if(OU)T.push(...OU.todo());if(FI)T.push(...FI.todo());
+  if(GE)T.push(...GE.todo());if(OU)T.push(...OU.todo());if(FI)T.push(...FI.todo());if(PQ)T.push(...PQ.todo());
   if(!S.siren)T.push(['plan','SIREN à renseigner pour le FEC']);
   return T}
 const jOpts=sel=>Object.entries(S.journals).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(k)} · ${esc(v)}</option>`).join('');
@@ -1669,7 +1672,8 @@ if(window.Gestion&&PI&&CA){
   GE=window.Gestion(CX);
   Object.assign(V,GE.V);Object.assign(ACT,GE.ACT);
   if(window.Outils){OU=window.Outils(Object.assign(CX,{LT:GE.LT,MENU,fyPrev,pref,pjChips,pjForget,parseCSV,texte:readText,rbAsk,PL:a=>PL.get(a)||BLAB[a]||(RB&&RB.LAB[a])||''}));Object.assign(V,OU.V);Object.assign(ACT,OU.ACT)}
-  if(window.Fiscal){FI=window.Fiscal(Object.assign(CX,{LT:GE.LT,tvaCalc:GE.tvaCalc,isCalc:GE.isCalc,cumAt,now:()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return today()+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}}));Object.assign(V,FI.V);Object.assign(ACT,FI.ACT);if(window.Depot){DE=window.Depot(Object.assign(CX,{perTva:GE.perTva,tvaCur:GE.tvaCur,TM:GE.TM,liasseC:FI.liasseC,aPlat:FI.aPlat,cvaeC:FI.cvaeC}));Object.assign(V,DE.V);Object.assign(ACT,DE.ACT)}}}
+  if(window.Fiscal){FI=window.Fiscal(Object.assign(CX,{LT:GE.LT,tvaCalc:GE.tvaCalc,isCalc:GE.isCalc,cumAt,now:()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return today()+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}}));Object.assign(V,FI.V);Object.assign(ACT,FI.ACT);if(window.Depot){DE=window.Depot(Object.assign(CX,{perTva:GE.perTva,tvaCur:GE.tvaCur,TM:GE.TM,liasseC:FI.liasseC,aPlat:FI.aPlat,cvaeC:FI.cvaeC}));Object.assign(V,DE.V);Object.assign(ACT,DE.ACT)}}
+  if(window.Parcours&&OU&&FI){PQ=window.Parcours(Object.assign(CX,{etapes:GE.etapes,stock:GE.stock,revL:OU.revL,echeances:FI.echeances,forme:FI.forme,liasseC:FI.liasseC}));Object.assign(V,PQ.V);Object.assign(ACT,PQ.ACT)}}
 for(const t of TABS)if(!V[t[0]])V[t[0]]=()=>'<p class="empty">Ce module n’a pas pu être chargé.</p>';
 function submitEntry(){
   const d=ui.draft,err=t=>{$('#err').textContent=t};
@@ -1726,7 +1730,7 @@ root.addEventListener('input',e=>{const t=e.target;if(GE&&GE.input(t))return;
   else if(t.id==='cl-q'||t.id==='cl-r'){cl()[t.id==='cl-q'?'q':'rep']=t.value;if(t.id==='cl-q')$('#cl-v').value=clText(false)}
   else if(t.id==='fq'){ui.fq=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='sy-r'||t.id==='sy-t'){if(/COMPTA-SYNC|\s/.test(t.value.trim())&&syParse(t.value))syFill(t.value)}});
-root.addEventListener('change',async e=>{const t=e.target;if(GE&&GE.change(t)||OU&&OU.change(t)||FI&&FI.change(t)||DE&&DE.change(t))return;
+root.addEventListener('change',async e=>{const t=e.target;if(GE&&GE.change(t)||OU&&OU.change(t)||FI&&FI.change(t)||DE&&DE.change(t)||PQ&&PQ.change(t))return;
   if(t.id==='fj'||t.id==='fm'){ui[t.id]=t.value;$('#jb').innerHTML=jRows()}
   else if(t.id==='pr-k'){if(t.value==='x'){const P=PR();ui.pr={k:'x',a:P.a,b:P.b}}else ui.pr={k:t.value};render();$('#pr-k')?.focus()}
   else if(t.id==='pr-a'||t.id==='pr-b'){let a=$('#pr-a').value,b=$('#pr-b').value;if(okDate(a)&&okDate(b)){if(a>b){if(t.id==='pr-a')b=finM(a);else a=b.slice(0,8)+'01'}ui.pr={k:'x',a,b};const i=t.id;render();$('#'+i)?.focus()}}

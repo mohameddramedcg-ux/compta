@@ -214,6 +214,6 @@ function change(t){const i=t.id,d=t.dataset;
   return false}
 function submit(f){if(f.id!=='fcm')return false;const d=$('#fm-d').value,t=$('#fm-t').value.trim();if(!okDate(d)||!t)return true;const e=EC();e.nx=(e.nx||0)+1;e.man.push({id:e.nx,d,t,v:toC($('#fm-v').value)||0});c.commit('Échéance ajoutée.');return true}
 const todo=()=>{let L=[];try{L=echeances(plus(now(),-15),plus(now(),10)).filter(x=>!x.ok)}catch(e){}return L.slice(0,3).map(x=>['echeancier',x.t+' : '+(x.d<now()?'échue le ':'avant le ')+fd(x.d)])};
-return {V,ACT:A,change,submit,todo,liasseC,aPlat,cvaeC,_t:{echeances,liasseC,aPlat,pain,cvaeCalc}}};
+return {V,ACT:A,change,submit,todo,liasseC,aPlat,cvaeC,echeances,forme,_t:{echeances,liasseC,aPlat,pain,cvaeCalc}}};
 window.Fiscal.outils={liasse,soldeIS,acomptes,jourTva,report,iban,ribIban,pain,ics,caseBilan,caseCR,paques,moisApres,target,cvae:cvaeCalc};
 })();
